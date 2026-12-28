@@ -2,7 +2,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 /* Android'in mavi dokunma kutusu yerine hafif solma */
-html{-webkit-tap-highlight-color:transparent}button{-webkit-user-select:none;user-select:none}button:active:not(:disabled),a.btn:active{opacity:.7}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;background:var(--base)}button,a,label,select{touch-action:manipulation;-webkit-touch-callout:none}button{-webkit-user-select:none;user-select:none}button:active:not(:disabled),a.btn:active{opacity:.7}
 body{background:var(--base);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:grid;grid-template:minmax(0,1fr) 66px 28px/224px minmax(0,1fr);scrollbar-color:#4a535d transparent;font-variant-numeric:tabular-nums}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}a{color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -53,7 +53,7 @@ footer{grid-column:1/-1;background:var(--side);display:grid;grid-template-column
 .keys{display:flex;align-items:center;gap:4px}.keys button{width:36px;height:36px;border-radius:50%;display:grid;place-items:center}.keys button:hover{background:var(--card)}.keys .round{width:42px;height:42px;background:var(--acc);color:#212529}.keys .round:hover{background:#9cc2e3}.keys [aria-pressed=true]{color:var(--acc)}
 .vol{display:flex;align-items:center;gap:8px}footer select{min-height:32px}
 .status{grid-column:1/-1;background:var(--side);display:flex;align-items:center;gap:12px;padding:0 18px 4px;color:var(--sub);font-size:12px}.status span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.status progress{width:180px}.status button{color:var(--acc);font-weight:600}
-dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px)}dialog::backdrop{background:#0009}dialog[open],dialog form{display:grid;gap:14px}dialog .actions{justify-content:flex-end}.wideDialog{width:min(960px,calc(100vw - 24px))}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}dialog::backdrop{background:#0009}dialog[open],dialog form{display:grid;gap:14px}dialog .actions{justify-content:flex-end}.wideDialog{width:min(960px,calc(100vw - 24px))}
 dialog select{background:var(--raised)}td{padding:4px 18px 4px 0;font-size:13px}td:first-child{color:var(--sub)}
 .checks{display:grid;gap:8px}.checks label{display:flex;gap:9px;align-items:center;color:var(--ink)}.results{display:flex;flex-wrap:wrap;gap:8px}.results .btn[aria-pressed=true]{background:var(--select);color:var(--acc)}
 .spec{display:grid;gap:4px;font-size:12px;color:var(--sub)}.spec canvas{width:100%;border-radius:8px;background:#15181b}
@@ -74,3 +74,13 @@ label:has(>output){grid-template-columns:1fr auto}label:has(>output)>input{grid-
 .onlyApp,.app .noApp,[hidden]{display:none!important}.app .onlyApp:not([hidden]){display:block!important}
 .files{list-style:none;margin:0;padding:0;display:grid;gap:14px}.files li{display:flex;gap:12px;align-items:center}.files div{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.files .btn{flex:none}
 @media(max-width:760px){header{margin-bottom:8px}#p-kayitlar header{flex-wrap:nowrap}#p-kayitlar header .btn{flex:none}#yardim2{padding:0 6px}}
+/* Telefon tarayıcısı ve ana ekrana eklenen sürüm */
+.onlyIos,.onlyTel{display:none}.ios .onlyIos,.tel .onlyTel{display:block}
+.tel [data-go=indir],.tel dialog table.noApp{display:none!important}
+#apk,#kurIos{margin-bottom:8px}#kur{margin:0 auto 10px 0}
+body:not(.app){padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+body:not(.app) main{padding-top:calc(10px + env(safe-area-inset-top))}
+@media(min-width:761px){body:not(.app){padding-bottom:env(safe-area-inset-bottom)}body:not(.app) aside{padding-top:calc(12px + env(safe-area-inset-top))}}
+@media(min-width:761px) and (max-height:520px){.tel aside{overflow:auto}.tel aside .tracks{flex:none;overflow:visible}.tel .clean{min-height:480px}}
+/* iPhone 16 pikselden küçük kutulara dokununca sayfayı büyütür; seçim kutularını da basık çizer. */
+@supports(-webkit-touch-callout:none){input,select,input[type=url]{font-size:16px}select{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239da6af' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:12px}footer select{padding-left:9px}}

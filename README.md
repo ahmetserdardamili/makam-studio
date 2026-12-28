@@ -27,9 +27,18 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 
 - **Bağlantıdan indirme:** Tarayıcı bunu tek başına yapamaz. Windows'ta [MakamStudioIndirici.exe](MakamStudioIndirici.exe) dosyasını açıp sitede **İndir › Bağlan** de. Site, dosyanın hangi klasöre ineceğini yazar. yt-dlp ve FFmpeg kurulu olmalı (komutlar aşağıda).
 - **Yalnızca Windows uygulamasında olanlar:** Yapay zekâ modelleri ve deneysel dalgacık filtresi.
-- Tarayıcıda en fazla 1 saatlik kayıt açılır.
+- Bilgisayar tarayıcısında en fazla 1 saatlik, telefonda 15–30 dakikalık kayıt açılır.
 
 İndirici yalnızca kendi bilgisayarından ve yalnızca `ahmetserdardamili.github.io` adresindeki sayfalardan gelen isteği kabul eder. Kayıt klasörünü site değiştiremez; klasör Windows penceresinden seçilir.
+
+## iPhone ve ana ekrana ekleme
+
+Ayrı bir iPhone uygulaması yoktur; site ana ekrandan uygulama gibi açılır. Safari'de siteyi aç, **Paylaş › Ana Ekrana Ekle** de. Android'de Chrome'da da eklenebilir, ama APK bağlantıdan da indirebilir.
+
+- Tam ekran açılır. İlk açılıştan sonra internetsiz çalışır; ses motoru (yaklaşık 10 MB) ilk kullanımda iner.
+- iPhone'da dışa aktarılan dosya paylaşma penceresiyle kaydedilir ya da gönderilir.
+- iPhone'da en fazla 15 dakikalık kayıt açılır. Bağlantıdan indirme yoktur.
+- Safari'deki kayıtlar ana ekrandaki uygulamaya geçmez. Safari, 7 gün girilmeyen sitenin kayıtlarını silebilir; ana ekrana eklenen sürümde bu olmaz.
 
 ## Android uygulaması
 

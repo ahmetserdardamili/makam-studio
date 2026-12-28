@@ -31,7 +31,7 @@ select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);backgro
 </style>
 <style>
 /* Asıl tema dosyanın sonunda; o yüklenene kadar sayfa gizli durur, eski renkler görünmez. */html{background:#212529}body{visibility:hidden}:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#212529;--panel:#2b3036;--line:#3a4149;--ink:#e2e6ea;--soft:#9da6af;--acc:#86b3d9;--off:#d6ba78;--ip:#a3c4a8;--sec:#434b55;--nota:#a9bfd3;accent-color:var(--acc)}
-body{font-family:"Segoe UI",system-ui,sans-serif}
+body{font-family:"Segoe UI",system-ui,sans-serif}html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}button,select{touch-action:manipulation}@supports(-webkit-touch-callout:none){input,select{font-size:16px!important}}
 .band{max-width:1400px}
 #kGeri,#apkSatir,#gurultu,#gurultu+span{display:none!important}
 .studio-note{color:var(--soft);font-size:13px;margin:8px 0}.studio-play-label{grid-column:1/-1;font-size:12px;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #studioAhenkOptions[hidden],#studioShiftLabel[hidden]{display:none!important} .band{padding-top:18px;padding-bottom:18px}
@@ -2015,15 +2015,19 @@ function canliTakip(adaylar) {
   for (let i = canliGecmis.length - 1; i > 0; i--) d = canliGecmis[i - 1][d.geri];
   return d.f || null;
 }
+// iPhone'da mikrofon ve metronom farklı ses türü ister
+const sesTuru = t => { try { const s = parent.navigator.audioSession; if (s) s.type = t; } catch (e) {} };
 $('canli').onclick = async () => {
   if (canliAcik) return canliDurdur();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('yok');
+    sesTuru('play-and-record');
     akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     window.KomaAndroid?.ekranAcik?.(true); // uygulamada kayıt sürerken ekran kararmasın
   } catch (e) { durum(e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı. Mikrofon iznini kontrol et.'); return; }
   ses.pause();
   ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state !== 'running') ac.resume().catch(() => {});
   an = ac.createAnalyser(); an.fftSize = 4096;
   ac.createMediaStreamSource(akis).connect(an);
   canliAcik = true; document.body.classList.add('dinliyor'); buyukSifirla(); $('canli').textContent = 'Durdur'; $('kalibre').hidden = false; $('zoom').hidden = true;
@@ -2051,7 +2055,7 @@ $('canli').onclick = async () => {
   requestAnimationFrame(dongu);
 };
 function canliDurdur() {
-  canliAcik = false; document.body.classList.remove('dinliyor'); buyukSifirla(); akis?.getTracks().forEach(t => t.stop()); ac?.close(); window.KomaAndroid?.ekranAcik?.(false);
+  canliAcik = false; document.body.classList.remove('dinliyor'); buyukSifirla(); akis?.getTracks().forEach(t => t.stop()); ac?.close(); sesTuru('auto'); window.KomaAndroid?.ekranAcik?.(false);
   $('canli').textContent = 'Dinlemeye başla'; $('kalibre').hidden = true; $('izBaslik').textContent = 'Perde izi'; $('zoom').hidden = !kar;
   durum('Durduruldu.'); izCiz(ses.currentTime);
 }
@@ -2849,7 +2853,8 @@ const tarayiciIndir = { save: async ({ filename, data }) => {
     if (s !== 'ok') throw new Error(s);
     return { status: 'saved' };
   }
-  const blob = data instanceof Blob ? data : new Blob([data]), url = URL.createObjectURL(blob), a = document.createElement('a');
+  const blob = data instanceof Blob ? data : new Blob([data]); try { if (parent !== window && parent.dosyaHazir?.(blob, filename)) return { status: 'saved' }; } catch (e) {}
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   return { status: 'saved' };
 } };

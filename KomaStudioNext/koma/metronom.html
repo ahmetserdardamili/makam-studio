@@ -7,14 +7,14 @@
 <style>
 :root{color-scheme:dark;--base:#212529;--side:#1a1d21;--card:#2b3036;--raised:#383e46;--select:#434b55;--ink:#e2e6ea;--sub:#9da6af;--acc:#86b3d9;accent-color:var(--acc)}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-tap-highlight-color:transparent}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none;background:var(--base)}
 body{margin:0;background:var(--base);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;scrollbar-color:#4a535d transparent}
 button,select,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}button:active{opacity:.7}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{width:min(640px,100%);margin:0 auto;padding:4px 2px 16px;display:grid;gap:12px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg button{min-height:42px;border-radius:10px;background:var(--card);color:var(--sub);font-weight:600}.seg button[aria-pressed=true]{background:var(--select);color:var(--ink)}
 .card{background:var(--card);border-radius:12px;padding:14px}
-select{width:100%;min-height:42px;border:0;border-radius:9px;background:var(--raised);padding:0 11px;font-size:16px;font-weight:600}
+select{appearance:none;-webkit-appearance:none;width:100%;min-height:42px;border:0;border-radius:9px;background-color:var(--raised);padding:0 32px 0 11px;font-size:16px;font-weight:600;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239da6af' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px}
 #vuruslar{display:grid;gap:4px;margin-top:12px}
 #vuruslar span{display:grid;justify-items:center;padding:6px 0 8px;border-radius:8px;background:var(--raised);font-size:13px;font-weight:600;white-space:nowrap}#vuruslar small{font-size:10px;font-weight:400;color:var(--sub)}
 #vuruslar .D{color:#a9cbe8}#vuruslar .bos{background:var(--side);color:var(--sub)}#vuruslar .on{background:var(--acc);color:#212529}#vuruslar .on small{color:#212529}
@@ -54,7 +54,10 @@ const kalip=()=>U[2];
 
 let ctx,ana,tampon,isci,caliyor=false,sira=0,devir=0,sonraki=0,kuyruk=[],surum=0,kare=0;
 const calanlar=new Set();
+// iPhone sessizdeyken de duyulsun
+const sesTuru=t=>{try{const s=parent.navigator.audioSession;if(s)s.type=t;}catch{}};
 async function hazirla(){
+ sesTuru("playback");
  if(!ctx){
   ctx=new AudioContext({latencyHint:'interactive'});ana=ctx.createGain();ana.gain.value=cfg.ses/100;ana.connect(ctx.destination);
   tampon=Promise.all(SESLER.map(r=>Promise.all(r.map(s=>ctx.decodeAudioData(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)))));
@@ -90,7 +93,7 @@ async function basla(){
  if(v!==surum)return;
  caliyor=true;sira=0;devir=cfg.on?-1:0;kuyruk=[];sonraki=ctx.currentTime+.06;durum();planla();isci.postMessage(true);ciz();
 }
-function durdur(){surum++;const once=caliyor;caliyor=false;if(isci)isci.postMessage(false);cancelAnimationFrame(kare);for(const s of calanlar)try{s.stop();}catch{}kuyruk=[];isaretle(-1);if(once)durum();}
+function durdur(){surum++;const once=caliyor;caliyor=false;if(isci)isci.postMessage(false);cancelAnimationFrame(kare);for(const s of calanlar)try{s.stop();}catch{}kuyruk=[];isaretle(-1);if(once){sesTuru("auto");durum();}}
 window.metroDurdur=durdur;window.metroDegistir=()=>caliyor?durdur():basla();
 
 function cizKalip(){const p=kalip(),n=p.length;$('vuruslar').style.gridTemplateColumns='repeat('+(n>10?Math.ceil(n/2):n)+',minmax(0,1fr))';

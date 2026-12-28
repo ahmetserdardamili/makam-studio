@@ -1,9 +1,11 @@
 "use strict";
 const RATE=48000,$=id=>document.getElementById(id),all=(q,r=document)=>[...r.querySelectorAll(q)];
 // Android uygulamasında aynı sayfa çalışır; APP dosya kaydetme ve ekran için Android köprüsüdür.
-const APP=window.MakamAndroid||null,WHERE=APP?"telefonda":"tarayıcıda";
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,TEL=!window.MakamAndroid&&(IOS||/Android/.test(navigator.userAgent));
+const SURUM=new URL(document.currentScript.src).search,KURULU=navigator.standalone||matchMedia("(display-mode:standalone)").matches;
+const APP=window.MakamAndroid||null,WHERE=APP||TEL&&KURULU?"telefonda":"tarayıcıda";
 // Uzun kayıt telefonun belleğini doldurur; sınır belleğe göre konur (4 GB ve altı 15, üstü 30 dakika).
-const LIMIT=!APP?3600:(navigator.deviceMemory||2)>4?1800:900;
+const LIMIT=!APP&&!TEL?3600:IOS?900:(navigator.deviceMemory||2)>4?1800:900;
 const METHODS=[
  {key:"hafif",name:"Hafif temizlik",note:"Sesin tonunu değiştirmez",o:{engine:"gentle",click:42,crackle:0,nr:8,floor:-45,band:0,cut:0,profil:"degisken"}},
  {key:"nazik",name:"Nazik müzik",note:"Müziği koruyarak gürültüyü azaltır",o:{engine:"music",click:40,crackle:15,nr:12,floor:-45,band:0,cut:0,profil:"sessiz"}},
@@ -20,7 +22,7 @@ const byId=id=>tracks.find(t=>t.id===id);
 
 // ---------- Ses işleyicisi ----------
 let worker=null,seq=0,pending=null,stopped=false;
-function startWorker(){worker=new Worker("isleyici.js?v=2");
+function startWorker(){worker=new Worker("isleyici.js"+SURUM);
  worker.onmessage=({data:d})=>{const p=pending;if(!p||d.id!==p.id)return;
   if(d.type==="progress"){if(d.text)p.text=d.text;say(p.text);$("ilerleme").value=p.from+(p.to-p.from)*d.value/100;return;}
   pending=null;d.type==="done"?p.resolve(d.result):p.reject(Error(d.message));};
@@ -62,12 +64,17 @@ $("sil").onclick=async()=>{const t=selected;if(!t||busy)return;const kids=tracks
  player.unload();tracks=tracks.filter(x=>x!==t);if(selected===t)selected=tracks.at(-1)||null;say("Silindi");refresh();};
 
 // ---------- Çalar ----------
+// iPhone ses düzeyini koddan değiştirtmez; eşit ses için kaydın kısılmış kopyası çalınır.
+const FIXED=(()=>{const a=new Audio();a.volume=.5;return IOS||a.volume!==.5;})(),quiet=new WeakMap();
+async function softer(b,gain){const old=quiet.get(b);if(old?.gain===gain)return old.blob;const parts=[],step=RATE*20,n=(b.size-44)/4;
+ for(let i=0;i<n;i+=step){const p=await pcmOf(b,i,i+step);for(let k=0;k<p.length;k++)p[k]=Math.round(p[k]*gain);parts.push(p);}
+ const blob=new Blob([b.slice(0,44),...parts],{type:"audio/wav"});if(old)URL.revokeObjectURL(urls.get(old.blob));quiet.set(b,{gain,blob});return blob;}
 const player={els:[new Audio(),new Audio()],i:0,blob:null,gain:1,loop:false,ticket:0,
  get el(){return this.els[this.i];},
  volume(){return Math.min(1,$("ses").value/100*this.gain);},
- async load(blob,gain=1){this.gain=gain;if(blob===this.blob){this.el.volume=this.volume();return;}
+ async load(blob,gain=1){if(FIXED&&gain<.995){const my=++this.ticket;blob=await softer(blob,gain);if(my!==this.ticket)return;gain=1;}this.gain=gain;if(blob===this.blob){this.el.volume=this.volume();return;}
   const old=this.el,next=this.els[1-this.i],my=++this.ticket,at=old.src?old.currentTime:0,url=urlOf(blob);
-  next.src=url;next.playbackRate=+$("hiz").value;next.volume=0;await new Promise(r=>{next.onloadedmetadata=next.onerror=r;});if(my!==this.ticket)return;
+  next.src=url;next.playbackRate=+$("hiz").value;next.volume=0;next.load();await new Promise(r=>{next.onloadedmetadata=next.onerror=r;if(IOS)setTimeout(r,4000);});if(my!==this.ticket)return;
   const playing=!old.paused;const seek=t=>new Promise(r=>{next.onseeked=r;next.currentTime=Math.min(t,Math.max(0,next.duration-.02));setTimeout(r,1500);});
   if(playing||at>0)await seek(playing?old.currentTime+.03:at);if(my!==this.ticket)return;
   if(playing){try{await next.play();}catch{}}
@@ -76,6 +83,8 @@ const player={els:[new Audio(),new Audio()],i:0,blob:null,gain:1,loop:false,tick
  unload(){this.ticket++;for(const e of this.els){e.pause();e.removeAttribute("src");e.load();}this.blob=null;}
 };
 for(const e of player.els){e.preload="auto";e.onended=()=>{if(e!==player.el)return;if(player.loop){e.currentTime=0;e.play();}tick();};e.onplay=e.onpause=()=>tick();}
+// iPhone, sesi yalnızca dokunuşla açılan çalarda başlatır; ilk dokunuşta iki çalar da açılır.
+if(IOS)addEventListener("click",()=>{for(const e of player.els)if(e.paused&&!(e.currentTime>0))e.load();},{once:true,capture:true});
 const web={id:null,time:0,duration:0,playing:false,ready:false,wanted:null};
 const onNota=()=>page==="nota";
 function transport(a,v){
@@ -90,7 +99,10 @@ $("ses").oninput=()=>{player.el.volume=player.volume();if(onNota())transport("vo
 let awake=false,dragging=false,metro=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
 function tick(){const n=onNota(),t=n?web.time:player.el.currentTime||0,d=n?web.duration:player.blob?player.el.duration||0:0,play=n?web.playing:!player.el.paused&&!!player.blob;
  $("sure").textContent=time(t)+" / "+time(d);if(!dragging)$("konum").value=d?t/d*1000:0;
- $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();const on=play||busy||metro||!!downloading;if(APP&&awake!==on)APP.mesgul(awake=on);return play;}
+ $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();const on=play||busy||metro||!!downloading;if(APP&&awake!==on)APP.mesgul(awake=on);if(TEL)keepAwake(on||page==="canli");return play;}
+// Telefon tarayıcısında ekran kararınca işlem ve mikrofon durur; çalışırken ekran açık tutulur.
+let lock=null,lockWanted=false;
+async function keepAwake(on){if(on===lockWanted)return;lockWanted=on;if(!on){lock?.release();lock=null;return;}if(!navigator.wakeLock||document.hidden)return;try{const l=await navigator.wakeLock.request("screen");if(lockWanted&&!lock)lock=l;else l.release();}catch{}}
 (function loop(){if(!player.el.paused||web.playing)tick();requestAnimationFrame(loop);})();
 
 // ---------- Dalga formları ----------
@@ -166,16 +178,23 @@ async function save(t,ext){const name=fileName(t)+"."+ext,mime={wav:"audio/wav",
  if(!APP&&window.showSaveFilePicker)try{target=await showSaveFilePicker({suggestedName:name,types:[{description:ext.toUpperCase(),accept:{[mime]:["."+ext]}}]});}catch(e){if(e.name==="AbortError")return;}
  await work("Dışa aktarılıyor…",async()=>{const blob=ext==="wav"?t.blob:new Blob([(await call("encode",{pcm:await pcmOf(t.blob),format:ext})).data],{type:mime});
   if(APP){say("Kaydedildi: İndirilenler › Makam Studio › "+await saveApp(name,mime,blob));return;}
+  if(window.dosyaHazir(blob,name,mime)){say("Hazır");return;}
   if(target){const w=await target.createWritable();await w.write(blob);await w.close();say("Kaydedildi: "+target.name);}
   else{const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);say("İndirilenler klasörüne kaydedildi: "+name);}});}
 
+// iPhone'da ana ekrandan açılan sayfa dosya indiremez; dosya paylaşma penceresiyle kaydedilir. Pencere dokunuş ister.
+let readyFile=null;
+window.dosyaHazir=(blob,name,mime)=>{if(!IOS||!navigator.canShare)return false;const f=new File([blob],name,{type:mime||blob.type||"application/octet-stream"});if(!navigator.canShare({files:[f]}))return false;
+ readyFile=f;$("hazirAd").textContent=name;$("dHazir").showModal();return true;};
+$("paylas").onclick=async()=>{try{await navigator.share({files:[readyFile]});$("dHazir").close();}catch(e){if(e.name!=="AbortError")say("Paylaşma penceresi açılamadı.");}};
+$("dHazir").onclose=()=>{readyFile=null;};
 async function saveApp(name,mime,blob){const step=3<<19,check=r=>{if(!r.startsWith("ok"))throw Error(r);return r;};check(APP.ac(name,mime));
  for(let i=0;i<blob.size;i+=step){if(stopped){APP.iptal();throw new Cancelled();}
   const text=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error("Kayıt okunamadı."));r.readAsDataURL(blob.slice(i,i+step));});check(APP.yaz(text.slice(text.indexOf(",")+1)));$("ilerleme").value=100*i/blob.size;}
  return check(APP.bitir()).slice(3);}
 
 // ---------- Perde ve nota ----------
-function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=9";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
+function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html"+SURUM;return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
  web.wanted=selected.id;web.id=null;web.playing=false;web.time=web.duration=0;say("Perde ve nota analizi yapılıyor…");tick();f.contentWindow.studioOpen(urlOf(selected.blob),selected.name,selected.id);}
 $("yenile").onclick=()=>openNota(true);
 addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin===location.origin&&e.source===$("metroCerceve").contentWindow){metro=e.data==="metronom|1";tick();return;}if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
@@ -248,8 +267,8 @@ async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlant
 // Canlı dinleme, nota sayfasının ayrı bir görünümüdür; iki sekme aynı çerçeveyi kullanır.
 const metroStop=()=>$("metroCerceve").contentWindow?.metroDurdur?.();
 function go(p){const live=p==="canli",f=$("notaCerceve");if(onNota()&&p!=="nota"&&web.ready){f.contentWindow.studioPause();web.playing=false;}if(p==="nota"||live)player.el.pause();
- if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=9";
- if(p==="metronom"){player.el.pause();const m=$("metroCerceve");if(!m.src)m.src="metronom.html?v=9";}else metroStop();
+ if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html"+SURUM;
+ if(p==="metronom"){player.el.pause();const m=$("metroCerceve");if(!m.src)m.src="metronom.html"+SURUM;}else metroStop();
  page=p;document.body.dataset.page=p;$("canliBaslik").hidden=!live;$("notaBaslik").hidden=live;for(const s of all("main>section"))s.hidden=s.id!=="p-"+(live?"nota":p);document.querySelector("main").scrollTop=0;
  if(p==="indir")listFiles();if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
 for(const b of all("[data-go]"))b.onclick=()=>go(b.dataset.go);
@@ -284,6 +303,11 @@ if(APP){document.body.classList.add("app");
  window.appGeri=()=>{const d=document.querySelector("dialog[open]");if(d){d.close();return true;}if(page!=="kayitlar"){go("kayitlar");return true;}return false;};
  $("klasor").textContent=FOLDER;$("bicim").replaceChildren(...[["ozgun","Özgün ses (en hızlı)"],["mp3","MP3"],["flac","FLAC"],["video","Video (düşük çözünürlük)"]].map(([v,n])=>new Option(n,v)));
  $("bos").querySelector("b").textContent="Kayıt seç";$("yardimBaslik").textContent="Makam Studio "+APP.surum();}
-else if(/Android/.test(navigator.userAgent))$("apk").hidden=false;
+else if(TEL){document.body.classList.add("tel");document.body.classList.toggle("ios",IOS);$("bos").querySelector("b").textContent="Kayıt seç";
+ if(IOS)$("dosya").removeAttribute("accept");if(!KURULU)$(IOS?"kurIos":"apk").hidden=false;
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){lock=null;lockWanted=false;metroStop();if(page==="canli"&&web.ready)$("notaCerceve").contentWindow.studioPause();}else tick();});}
+let install=null;addEventListener("beforeinstallprompt",e=>{if(!TEL)return;e.preventDefault();install=e;$("kur").hidden=false;});addEventListener("appinstalled",()=>{$("kur").hidden=$("apk").hidden=true;});
+$("kur").onclick=async()=>{await install?.prompt();install=null;$("kur").hidden=true;};
+if(!APP&&navigator.serviceWorker&&isSecureContext)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 showOptions();refresh();if(!APP&&sessionStorage.getItem("makam.is"))go("indir");
 store("readonly",s=>s.getAll()).then(r=>{const old=r.sort((a,b)=>a.time-b.time);tracks=[...old,...tracks];selected=selected||tracks.at(-1)||null;refresh();}).catch(()=>say("Bu "+WHERE+" kayıtlar saklanamıyor; kapatmadan dışa aktar."));

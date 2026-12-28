@@ -6,9 +6,14 @@
 <meta name="theme-color" content="#1a1d21">
 <meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
 <title>Makam Studio Web</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Makam Studio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="simge-180.png">
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="studio.css?v=9">
-<script defer src="studio.js?v=9"></script>
+<link rel="stylesheet" href="studio.css?v=10">
+<script defer src="studio.js?v=10"></script>
 </head>
 <body data-page="kayitlar" class="bosta kayitsiz">
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -56,7 +61,7 @@
  <section id="p-kayitlar">
   <header><h1 id="kBaslik">Kayıtlar</h1><button class="btn quiet onlyMobile" id="yardim2" aria-label="Hakkında"><svg><use href="#i-info"/></svg></button></header>
   <div class="ekle onlyMobile"><button class="btn" id="ac2"><svg><use href="#i-plus"/></svg>Dosya aç</button><button class="btn" data-go="indir"><svg><use href="#i-download"/></svg>Bağlantıdan indir</button></div>
-  <p class="sub noApp" id="apk" hidden>Android uygulaması da var: <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">MakamStudio.apk</a></p><p class="sub" id="kMeta">Kayıtların cihazından çıkmaz.</p>
+  <p class="sub noApp" id="apk" hidden>Android uygulaması da var: <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">MakamStudio.apk</a></p><p class="sub noApp" id="kurIos" hidden>Uygulama gibi kullanmak için Safari'de <b>Paylaş</b> › <b>Ana Ekrana Ekle</b>. Kayıtlarını ekledikten sonra oradan aç.</p><button class="btn noApp" id="kur" hidden>Ana ekrana ekle</button><p class="sub" id="kMeta">Kayıtların cihazından çıkmaz.</p>
   <button id="bos" class="card drop"><svg><use href="#i-folder"/></svg><b>Dosyayı buraya bırak ya da tıkla</b><span>Ses ya da video</span></button>
   <div id="kDolu" hidden>
    <div class="card wave big"><canvas id="kDalga" aria-label="Dalga formu"></canvas></div>
@@ -142,7 +147,8 @@
 <dialog id="dAktar"><form method="dialog"><h2>Dışa aktar</h2><p class="sub" id="dAktarAd"></p><label>Biçim<select id="aktarBicim"><option value="wav">WAV (kayıpsız)</option><option value="flac">FLAC (kayıpsız)</option><option value="mp3">MP3</option></select></label><div class="actions"><button class="btn" value="">Vazgeç</button><button class="btn main" value="ok">Kaydet</button></div></form></dialog>
 <dialog id="dDene"><h2>3 saniyelik deneme</h2><p class="sub">Yöntemleri aynı bölümde karşılaştır. Tam kayıt değişmez.</p><label>Başlangıç <output id="deneYer"></output><input type="range" id="deneKonum" min="0" step="0.1"></label><div id="deneYontem" class="checks"></div><div id="deneSonuc" class="results"></div><div class="actions"><button class="btn" data-close>Kapat</button><button class="btn" id="deneIptal" hidden>İptal</button><button class="btn main" id="deneBtn">Dene</button></div></dialog>
 <dialog id="dAyrinti" class="wideDialog"><h2>Tayf ve ölçüm</h2><p class="sub" id="tayfYer"></p><div class="spec"><p data-source>Orijinal</p><canvas id="tayfA" width="900" height="200"></canvas><p>Temizlenmiş</p><canvas id="tayfB" width="900" height="200"></canvas></div><table id="olcum"></table><p class="sub">Ölçümler ses kalitesi puanı değildir. Farkta müzik duyuyorsan azaltmayı düşür.</p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
-<dialog id="dYardim"><h2 id="yardimBaslik">Makam Studio Web</h2><p class="noApp">Kayıtların bu tarayıcıda işlenir ve saklanır, hiçbir yere gönderilmez. Tarayıcı verilerini silersen kayıtlar da silinir; saklamak istediklerini dışa aktar.</p><p class="onlyApp">Kayıtların bu telefonda işlenir ve saklanır, hiçbir yere gönderilmez. Uygulamayı kaldırırsan kayıtlar da silinir; saklamak istediklerini dışa aktar. Yalnızca izinli bağlantılardan indir. Ses motoru ilk kullanımda internetten iner, sonra internetsiz çalışır.</p><table class="noApp"><tr><td>Ctrl + O</td><td>Dosya aç</td></tr><tr><td>Ctrl + L</td><td>Bağlantıdan indir</td></tr><tr><td>Boşluk</td><td>Oynat, duraklat</td></tr><tr><td>← →</td><td>5 saniye geri, ileri</td></tr></table><p class="sub">Yapay zekâ modelleri yalnızca Windows uygulamasında çalışır. Ses motorları: <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm</a> (GPL), <a href="https://github.com/Daninet/rubberband-wasm">Rubber Band</a> (GPL).<span class="onlyApp">İndirme: yt-dlp, Chaquopy ve Python.</span> <a href="https://github.com/ahmetserdardamili/makam-studio">Kaynak kod</a><span class="noApp"> · <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">Android uygulaması</a></span></p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
+<dialog id="dYardim"><h2 id="yardimBaslik">Makam Studio Web</h2><p class="noApp">Kayıtların bu tarayıcıda işlenir ve saklanır, hiçbir yere gönderilmez. Tarayıcı verilerini silersen kayıtlar da silinir; saklamak istediklerini dışa aktar.</p><p class="onlyIos">Safari, siteye 7 gün girilmezse kayıtları silebilir. Ana ekrana eklersen silinmez. Safari'deki kayıtlar ana ekrandaki uygulamaya geçmez.</p><p class="onlyTel">Ses motoru ilk kullanımda internetten iner (yaklaşık 10 MB), sonra internetsiz çalışır. Bağlantıdan indirme yalnızca Windows ve Android uygulamasında var.</p><p class="onlyApp">Kayıtların bu telefonda işlenir ve saklanır, hiçbir yere gönderilmez. Uygulamayı kaldırırsan kayıtlar da silinir; saklamak istediklerini dışa aktar. Yalnızca izinli bağlantılardan indir. Ses motoru ilk kullanımda internetten iner, sonra internetsiz çalışır.</p><table class="noApp"><tr><td>Ctrl + O</td><td>Dosya aç</td></tr><tr><td>Ctrl + L</td><td>Bağlantıdan indir</td></tr><tr><td>Boşluk</td><td>Oynat, duraklat</td></tr><tr><td>← →</td><td>5 saniye geri, ileri</td></tr></table><p class="sub">Yapay zekâ modelleri yalnızca Windows uygulamasında çalışır. Ses motorları: <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm</a> (GPL), <a href="https://github.com/Daninet/rubberband-wasm">Rubber Band</a> (GPL).<span class="onlyApp">İndirme: yt-dlp, Chaquopy ve Python.</span> <a href="https://github.com/ahmetserdardamili/makam-studio">Kaynak kod</a><span class="noApp"> · <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">Android uygulaması</a></span></p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
+<dialog id="dHazir"><h2>Dosya hazır</h2><p class="path" id="hazirAd"></p><div class="actions"><button class="btn" data-close>Vazgeç</button><button class="btn main" id="paylas"><svg><use href="#i-export"/></svg>Kaydet ya da paylaş</button></div></dialog>
 <input type="file" id="dosya" accept="audio/*,video/*,.flac,.m4a,.opus,.mkv" multiple hidden>
 </body>
 </html>

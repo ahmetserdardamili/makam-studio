@@ -7,8 +7,8 @@
 <meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
 <title>Makam Studio Web</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="studio.css?v=6">
-<script defer src="studio.js?v=6"></script>
+<link rel="stylesheet" href="studio.css?v=7">
+<script defer src="studio.js?v=7"></script>
 </head>
 <body data-page="kayitlar">
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -28,6 +28,7 @@
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M11 5l-7 7 7 7M20 5l-7 7 7 7"/></symbol>
 <symbol id="i-forward" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M13 5l7 7-7 7"/></symbol>
 <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V6h15m-3-3 3 3-3 3M20 13v5H5m3-3-3 3 3 3"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
 <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></symbol>
 <symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
 </svg>
@@ -40,6 +41,7 @@
   <button data-go="indir"><svg><use href="#i-download"/></svg><span>İndir</span></button>
   <button data-go="temizle"><svg><use href="#i-wave"/></svg><span>Temizle</span></button>
   <button data-go="nota"><svg><use href="#i-music"/></svg><span>Perde ve nota</span></button>
+  <button data-go="canli"><svg><use href="#i-mic"/></svg><span>Canlı dinle</span></button>
  </nav>
  <p class="count" id="sayi"></p>
  <ul class="tracks" id="liste"></ul>
@@ -113,7 +115,8 @@
  </section>
 
  <section id="p-nota" hidden>
-  <header><h1>Perde ve nota</h1><button class="btn quiet" id="yenile">Yeniden analiz et</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
+  <header id="canliBaslik" hidden><h1>Canlı dinle</h1></header>
+  <header id="notaBaslik"><h1>Perde ve nota</h1><button class="btn quiet" id="yenile">Yeniden analiz et</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
   <iframe id="notaCerceve" title="Perde ve nota" allow="microphone; autoplay"></iframe>
  </section>
 </main>

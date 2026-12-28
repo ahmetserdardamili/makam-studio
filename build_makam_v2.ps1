@@ -1,4 +1,4 @@
-param([string]$OutputPath = 'MakamStudio_v2_3.exe')
+param([string]$OutputPath = 'MakamStudio_v2_4.exe')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $csc=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

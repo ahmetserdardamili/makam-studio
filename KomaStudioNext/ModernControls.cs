@@ -27,6 +27,7 @@ namespace SesStudio {
      case "file":path(new[]{new PointF(5,3),new PointF(14,3),new PointF(19,8),new PointF(19,21),new PointF(5,21),new PointF(5,3)});path(new[]{new PointF(14,3),new PointF(14,8),new PointF(19,8)});l(8,13,16,13);l(8,17,14,17);break;
      case "plus":l(12,4,12,20);l(4,12,20,12);break;
      case "music":l(10,17,10,4);l(18,14,18,2);l(10,4,18,2);g.DrawEllipse(pen,4,16,6,4);g.DrawEllipse(pen,12,13,6,4);break;
+     case "mic":rect(9,3,6,11);g.DrawArc(pen,5,4,14,14,0,180);l(12,18,12,22);l(8,22,16,22);break;
      case "library":l(4,4,4,20);l(9,4,9,20);l(14,5,19,20);l(2,21,22,21);break;
      case "wave":foreach(var a in new[]{new[]{3f,10f,14f},new[]{7f,6f,18f},new[]{12f,2f,22f},new[]{17f,7f,17f},new[]{21f,10f,14f}})l(a[0],a[1],a[0],a[2]);break;
      case "sliders":l(5,3,5,21);l(12,3,12,21);l(19,3,19,21);g.FillEllipse(br,2,7,6,6);g.FillEllipse(br,9,13,6,6);g.FillEllipse(br,16,5,6,6);break;

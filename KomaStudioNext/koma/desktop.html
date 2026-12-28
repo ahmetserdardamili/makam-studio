@@ -68,7 +68,7 @@ input[type=file]{display:none}
   </div>
   <div class="dugmeler">
     <button id="yukleBtn" class="ana">+ Dosya aç</button>
-    <button id="canli">Canlı dinle</button><button id="studioJump" hidden>Transpoze · Ahenk ↓</button>
+    <button id="canli" class="ana">Dinlemeye başla</button><button id="studioJump" hidden>Transpoze · Ahenk ↓</button>
     <button id="kalibre" hidden>Kalibre et</button>
     <input type="file" id="dosya" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.webm">
   </div>
@@ -132,6 +132,9 @@ input[type=file]{display:none}
 .lejant i.p{border-top:2px dashed var(--acc)}
 .lejant i.v{height:10px;border:0;background:var(--acc);opacity:.25;border-radius:2px}
 </style>
+<section class="band" id="canliBolum"><div class="buyuk bos" id="buyuk">
+  <div id="bAd">—</div><div id="bNota"></div><div id="bSapma">Dinlemeye başla ve çal ya da söyle</div><div id="bHz"></div>
+</div></section>
 <section class="band" id="studioGraph" style="padding-top:0">
   <div class="izbas">
     <h2 id="izBaslik">Perde izi</h2>
@@ -152,7 +155,7 @@ input[type=file]{display:none}
   <details class="katla" id="kLejant">
     <summary>Grafikte ne ne anlama geliyor?</summary>
     <div class="lejant muted"><span><i></i>perde ipi</span><span><i style="border-top-style:dashed"></i>tahmini ip</span><span><i class="n"></i>ana nota</span><span><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><rect x="1" y="1" width="20" height="8" rx="4" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>geçiş notası</span><span><i style="border-top:3px solid var(--acc);opacity:.85"></i>süsleme</span><span><i class="v"></i>vibrato genliği</span><span><i class="p"></i>icracının kendi perdesi</span><span><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M1 8L5 2 9 8 13 2 17 8 21 2" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>titreme</span></div>
-    <p class="muted">Notaların üstünde perde adı, altında AEU'dan sapma yazar; sığmayanlar için yakınlaştır. İzin üstüne dokununca kayıt oradan çalar ve o notanın ayrıntısı üstteki şeritte görünür. Canlı dinlemede son 10 saniye görünür.</p>
+    <p class="muted">Notaların üstünde perde adı, altında AEU'dan sapma yazar; sığmayanlar için yakınlaştır. İzin üstüne dokununca kayıt oradan çalar ve o notanın ayrıntısı üstteki şeritte görünür. </p>
     <p class="muted">Grafiğin altındaki porte kayıtla aynı zamanda akar: her nota çalındığı anda, süresine en yakın değerle (dörtlük, sekizlik…) yazılır. Ölçülü, kirişli tam nota için başlıktan Nota görünümünü seç; oradan bir notaya dokununca kayıt o notadan çalar.</p>
   </details>
 </section>
@@ -1726,23 +1729,69 @@ $('uzak').onclick = () => zoomAyarla(pxs / 1.6);
 $('sigdir').onclick = () => { zoomAyarla(alan.clientWidth / Math.max(sonSure, 0.5)); alan.scrollLeft = alan.clientWidth / 2; izCiz(ses.currentTime); };
 
 // ---------- canlı ----------
+// Canlı sekmesi: çalınan perde büyük harflerle. Ad, iki ölçüm üst üste aynı çıkınca değişir; sesin kesildiği yerde son perde soluk kalır.
+let bAday = '', bSon = 0;
+function buyukSigdir() {
+  const el = $('bAd'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  let boy = el.textContent === '—' ? 48 : 150; do { el.style.fontSize = boy + 'px'; boy -= 6; } while (boy > 24 && (el.scrollWidth > W || el.scrollHeight > H));
+}
+function buyukYaz(km) {
+  if (document.body.dataset.studioView !== 'canli') return;
+  if (km == null) { if (performance.now() - bSon > 500) $('buyuk').classList.add('bos'); return; }
+  bSon = performance.now();
+  const p = enYakinPerde(km), s = km - p.k, hz = kToHz(km, rastHz), b = batiNota(hz);
+  if (p.ad !== bAday) { bAday = p.ad; return; }
+  const ad = p.ad.toLocaleUpperCase('tr-TR');
+  if ($('bAd').textContent !== ad) { $('bAd').textContent = ad; buyukSigdir(); }
+  $('buyuk').classList.remove('bos');
+  $('bNota').textContent = yaziliAd(p);
+  $('bSapma').textContent = Math.abs(s) <= 0.5 ? `Tam yerinde (${isaretli(s)} koma)` : `${tr(Math.abs(s))} koma ${s > 0 ? 'tiz' : 'pes'}`;
+  $('bSapma').className = Math.abs(s) <= 0.5 ? 'iyi' : 'kotu';
+  $('bHz').textContent = `${tr(hz, 1)} Hz · ${b.ad} ${isaretli(b.cent, 0)}¢`;
+}
+function buyukSifirla() {
+  bAday = ''; $('buyuk').classList.add('bos'); $('bAd').textContent = '—'; $('bNota').textContent = $('bHz').textContent = '';
+  $('bSapma').className = ''; $('bSapma').textContent = canliAcik ? 'Ses bekleniyor' : 'Dinlemeye başla ve çal ya da söyle'; buyukSigdir();
+}
 let ac = null, an = null, akis = null, kalibreTop = null;
 const sonKs = [];
+// Kayıt analizindeki pYIN + Viterbi takibinin canlı hali: iki ölçüm (yaklaşık 0,07 sn) geriden okur, böylece oktav sıçramasında
+// eski perdenin alt ya da üst oktavına takılmaz. Sessizlik ayarları canlıda daha az boşluk bırakacak biçimde gevşektir.
+const CANLI = { ...VITERBI, sessizlik: 4, gecis: 1 };
+let canliGecmis = [];
+function canliTakip(adaylar) {
+  const onc = canliGecmis.length ? canliGecmis[canliGecmis.length - 1] : [{ bedel: 0, k: null }];
+  const dur = [{ k: null, gz: adaylar.length ? CANLI.sessizlik : 0 }].concat(adaylar.map(a => ({ k: hzToK(a.f, rastHz), f: a.f, gz: -Math.log(a.p + 1e-3) })));
+  for (const d of dur) {
+    d.bedel = Infinity;
+    onc.forEach((o, i) => {
+      const fark = d.k == null || o.k == null ? 0 : Math.abs(d.k - o.k);
+      const tb = d.k == null && o.k == null ? 0 : d.k == null || o.k == null ? CANLI.gecis : fark <= CANLI.sabit ? 0 : (fark - CANLI.sabit) * CANLI.sicrama;
+      if (o.bedel + tb < d.bedel) { d.bedel = o.bedel + tb; d.geri = i; }
+    });
+    d.bedel += d.gz;
+  }
+  const en = Math.min(...dur.map(d => d.bedel)); for (const d of dur) d.bedel -= en;
+  canliGecmis.push(dur); if (canliGecmis.length > 3) canliGecmis.shift();
+  let d = dur.find(x => x.bedel === 0);
+  for (let i = canliGecmis.length - 1; i > 0; i--) d = canliGecmis[i - 1][d.geri];
+  return d.f || null;
+}
 $('canli').onclick = async () => {
   if (canliAcik) return canliDurdur();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('yok');
     akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     window.KomaAndroid?.ekranAcik?.(true); // uygulamada kayıt sürerken ekran kararmasın
-  } catch (e) { durum('Bu görünümde mikrofon kullanılamıyor (sayfa korumalı bir çerçevede açılıyor). Telefonunla kaydedip "Kayıt yükle" ile analiz et.'); return; }
+  } catch (e) { durum(e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı. Mikrofon iznini kontrol et.'); return; }
   ses.pause();
   ac = new (window.AudioContext || window.webkitAudioContext)();
   an = ac.createAnalyser(); an.fftSize = 4096;
   ac.createMediaStreamSource(akis).connect(an);
-  canliAcik = true; $('canli').textContent = 'Durdur'; $('kalibre').hidden = false; $('zoom').hidden = true;
+  canliAcik = true; document.body.classList.add('dinliyor'); buyukSifirla(); $('canli').textContent = 'Durdur'; $('kalibre').hidden = false; $('zoom').hidden = true;
   $('izBaslik').textContent = 'Perde izi (canlı)'; durum('Dinleniyor…'); canliIz = [];
   const ham = new Float32Array(an.fftSize);
-  let son = 0, oncF = null;
+  let son = 0; canliGecmis = []; sonKs.length = 0;
   const dongu = now => {
     if (!canliAcik) return;
     requestAnimationFrame(dongu);
@@ -1753,11 +1802,10 @@ $('canli').onclick = async () => {
     while (s > 26000) { x = seyrelt(x); s /= 2; }
     const W = Math.round(s * 0.023), parca = x.subarray(x.length - 2 * W);
     let en = 0; for (const v of parca) en += v * v;
-    const t = ac.currentTime, r = Math.sqrt(en / parca.length) > 0.004 ? yin(parca, s, 70, 1700, 0.15, oncF) : null;
-    oncF = r ? r.f : null;
-    if (r) { sonKs.push(hzToK(r.f, rastHz)); if (sonKs.length > 5) sonKs.shift(); } else sonKs.length = 0;
+    const t = ac.currentTime, f = canliTakip(Math.sqrt(en / parca.length) > 0.004 ? yinAdaylar(parca, s) : []);
+    if (f) { sonKs.push(hzToK(f, rastHz)); if (sonKs.length > 5) sonKs.shift(); } else sonKs.length = 0;
     const km = sonKs.length >= 3 ? medyan(sonKs) : null;
-    canliIz.push({ t, k: km });
+    canliIz.push({ t, k: km }); buyukYaz(km);
     while (canliIz.length && canliIz[0].t < t - 10) canliIz.shift();
     if (km != null) { okumaYaz(km, kToHz(km, rastHz)); if (kalibreTop) kalibreTop.push(kToHz(km, rastHz)); }
     izCiz(null); cetvelCiz();
@@ -1765,8 +1813,8 @@ $('canli').onclick = async () => {
   requestAnimationFrame(dongu);
 };
 function canliDurdur() {
-  canliAcik = false; akis?.getTracks().forEach(t => t.stop()); ac?.close(); window.KomaAndroid?.ekranAcik?.(false);
-  $('canli').textContent = 'Canlı dinle'; $('kalibre').hidden = true; $('izBaslik').textContent = 'Perde izi'; $('zoom').hidden = !kar;
+  canliAcik = false; document.body.classList.remove('dinliyor'); buyukSifirla(); akis?.getTracks().forEach(t => t.stop()); ac?.close(); window.KomaAndroid?.ekranAcik?.(false);
+  $('canli').textContent = 'Dinlemeye başla'; $('kalibre').hidden = true; $('izBaslik').textContent = 'Perde izi'; $('zoom').hidden = !kar;
   durum('Durduruldu.'); izCiz(ses.currentTime);
 }
 $('kalibre').onclick = () => {
@@ -2760,6 +2808,14 @@ window.studioOpen = async (uri, name, id) => {
     studioMsg('loaded|' + id);studioReport(true);
   } catch (e) { durum('Analiz başarısız: ' + e.message); studioMsg('error|' + String(e.message)); }
 };
+// Kabuktaki Canlı dinle sekmesi bu sayfayı canlı görünüme geçirir; çıkınca mikrofon kapanır.
+let studioOnceki = 'perde';
+window.studioLive = on => {
+  if (on) { ses.pause(); if (document.body.dataset.studioView !== 'canli') { studioOnceki = document.body.dataset.studioView || 'perde'; studioDurum = $('durum').textContent; } studioView('canli'); durum(''); buyukSifirla(); cetvelCiz(); }
+  else { if (canliAcik) canliDurdur(); if (document.body.dataset.studioView === 'canli') { studioView(studioOnceki); durum(studioDurum); } }
+};
+let studioDurum = '';
+new ResizeObserver(buyukSigdir).observe($('buyuk'));
 window.studioPause = () => { ses.pause(); if (canliAcik) canliDurdur(); };
 window.studioState = () => ({id:studioTrackId, duration:sonSure, notes:notlar.length, tracked:!!kar});
 window.studioStatus = s => { $('tpDurum').textContent=s; };
@@ -2781,6 +2837,7 @@ studioMsg('ready');
 </script>
 
 <style id="studioDesktopTheme">
+html{-webkit-tap-highlight-color:transparent}button{-webkit-user-select:none;user-select:none}button:active:not(:disabled){opacity:.7}
 :root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#262624;--panel:#30302e;--line:#403f3b;--ink:#e3e1d9;--soft:#a6a49b;--acc:#d97757;--off:#d6ba78;--ip:#8fb0cf;--sec:#494742;--nota:#c9a48f;accent-color:var(--acc)}
 .iyi{color:#93b98c!important}
 body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);scrollbar-color:#52504a var(--bg)}
@@ -2819,6 +2876,17 @@ body[data-studio-view=transpoze] #studioGraph,body[data-studio-view=transpoze] #
 body[data-studio-view=transpoze] #kTp>summary{display:none}
 body[data-studio-view=ayarlar] #studioGraph,body[data-studio-view=ayarlar] #notaBolum,body[data-studio-view=ayarlar] #tpBolum,body[data-studio-view=ayarlar] #diziBolum,body[data-studio-view=ayarlar] #sonuc{display:none!important}
 body[data-studio-view=perde] #gorunum button[data-v=nota]{display:none}
+body:not([data-studio-view=canli]) #canliBolum,body:not([data-studio-view=canli]) #canli,body:not([data-studio-view=canli]) #kalibre{display:none!important}
+body[data-studio-view=canli] :is(#studioViews,#kAyar,.studio-note,.izbas,.oksol,.imlecBilgi,.nota,.partisyon,#kLejant,#notaBolum,#tpBolum,#diziBolum,#sonuc,#studioHelp,#notaNot),body[data-studio-view=canli] .ayarlar label:nth-child(2),body[data-studio-view=canli]:not(.dinliyor) .iz{display:none!important}
+body[data-studio-view=canli] .okuma{grid-template-columns:1fr;border-bottom:0}
+body[data-studio-view=canli] .iz{display:grid!important;height:clamp(150px,30vh,300px)}
+body[data-studio-view=canli] #studioHead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+body[data-studio-view=canli] .dugmeler{margin:0}body[data-studio-view=canli] .dugmeler button{min-height:38px;padding:0 18px}
+body[data-studio-view=canli] #durum{flex-basis:100%}#durum:empty{display:none}
+.buyuk{background:var(--panel);border-radius:12px;padding:20px 16px;margin-bottom:8px;text-align:center;font-variant-numeric:tabular-nums}
+#bAd{height:clamp(110px,26vh,230px);display:grid;place-items:center;font-size:120px;font-weight:700;line-height:1.05;letter-spacing:-.01em}
+#bNota{font-size:clamp(28px,6vh,44px);font-weight:600;min-height:1.4em}#bSapma{font-size:18px;min-height:1.5em;color:var(--soft)}#bSapma.kotu{color:var(--off)}#bHz{color:var(--soft);min-height:1.5em}
+.buyuk.bos #bAd,.buyuk.bos #bNota,.buyuk.bos #bHz{opacity:.35}
 #studioAhenkOptions[hidden],#studioShiftLabel[hidden]{display:none!important}
 @media(max-width:750px){.ust{align-items:start}.iz,.nota{grid-template-columns:80px minmax(0,1fr)}.band{padding-left:8px;padding-right:8px}.ayarlar select{max-width:120px}}
 button,select,.tp input[type=number]{background:#3e3d3a;border-color:transparent;border-radius:8px}

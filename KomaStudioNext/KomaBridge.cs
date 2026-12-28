@@ -20,7 +20,8 @@ namespace SesStudio {
    public override string ToString(){return Kind+"  |  "+Name+"  ·  "+Time(Seconds);}
   }
   readonly Panel komaPage=new Panel();
-  readonly Button tabK=new StudioButton(),analyzeBtn=new StudioButton(),restoreAsset=new StudioButton(),exportAsset=new StudioButton(),openAsset=new StudioButton();
+  readonly Label komaTitle=Heading("Perde ve nota",18);
+  readonly Button tabK=new StudioButton(),tabC=new StudioButton(),analyzeBtn=new StudioButton(),restoreAsset=new StudioButton(),exportAsset=new StudioButton(),openAsset=new StudioButton();
   readonly ComboBox sessionChoice=new StudioCombo(),afterDownload=new StudioCombo();
   readonly Label komaState=new Label(),webPlaceholder=new Label();
   readonly Panel webHost=new Panel();
@@ -40,12 +41,12 @@ namespace SesStudio {
   void BuildKoma(){
    var layout=Table(1,3,Bg);AbsRow(layout,44);AbsRow(layout,26);FlexRow(layout);komaPage.Controls.Add(layout);
    var toolbar=Table(4,1,Bg);FlexCol(toolbar);AbsCol(toolbar,136);AbsCol(toolbar,106);AbsCol(toolbar,116);
-   toolbar.Controls.Add(Heading("Perde ve nota",18),0,0);
+   toolbar.Controls.Add(komaTitle,0,0);
    Style(analyzeBtn,"Analiz et",false);ModernIcon(analyzeBtn,"refresh");
    Style(restoreAsset,"Temizle",false);ModernIcon(restoreAsset,"wave");
    Style(exportAsset,"Dışa aktar",false);ModernIcon(exportAsset,"export");
    toolbar.Controls.Add(analyzeBtn,1,0);toolbar.Controls.Add(restoreAsset,2,0);toolbar.Controls.Add(exportAsset,3,0);layout.Controls.Add(toolbar,0,0);
-   komaState.Dock=DockStyle.Fill;komaState.TextAlign=ContentAlignment.MiddleLeft;komaState.ForeColor=Muted;komaState.Padding=new Padding(0);komaState.Text="Bir kayıt seç ya da canlı dinlemeyi başlat.";komaState.AutoEllipsis=true;layout.Controls.Add(komaState,0,1);
+   komaState.Dock=DockStyle.Fill;komaState.TextAlign=ContentAlignment.MiddleLeft;komaState.ForeColor=Muted;komaState.Padding=new Padding(0);komaState.Text="Bir kayıt seç.";komaState.AutoEllipsis=true;layout.Controls.Add(komaState,0,1);
    webHost.Dock=DockStyle.Fill;webHost.BackColor=Bg;layout.Controls.Add(webHost,0,2);
    webPlaceholder.Text="Perde çalışma alanı hazırlanıyor…";webPlaceholder.ForeColor=Muted;webPlaceholder.Dock=DockStyle.Fill;webPlaceholder.TextAlign=ContentAlignment.MiddleCenter;webHost.Controls.Add(webPlaceholder);
    sessionChoice.SelectedIndexChanged+=(a,b)=>RefreshKoma();
@@ -58,9 +59,10 @@ namespace SesStudio {
    if(!komaBuilt)return;bool enabled=!busy&&!analysisLoading;
    analyzeBtn.Enabled=enabled&&webReady&&ChosenTrack!=null;restoreAsset.Enabled=enabled&&ChosenTrack!=null;exportAsset.Enabled=enabled&&ChosenTrack!=null;
    afterDownload.Enabled=enabled;cancel.Enabled=busy||analysisLoading;
+   if(activePage==4&&(webReady||webStarting))komaState.Text=webReady?"Çaldığın ya da söylediğin perde büyük harflerle görünür.":"Canlı dinleme hazırlanıyor…";
    if(!analysisLoading&&!busy&&activePage==3){
     if(!webReady)komaState.Text=webStarting?"Perde çalışma alanı hazırlanıyor…":komaState.Text;
-    else if(ChosenTrack==null)komaState.Text="Oturumdan bir kayıt seç veya canlı dinlemeyi başlat.";
+    else if(ChosenTrack==null)komaState.Text="Oturumdan bir kayıt seç.";
     else if(currentAnalysis==ChosenTrack)komaState.Text=ChosenTrack.Kind+"  ·  "+ChosenTrack.Name;
     else komaState.Text=ChosenTrack.Name+"  ·  Analiz bekliyor";
    }RefreshShell();UpdateDownloadActions();
@@ -88,7 +90,7 @@ namespace SesStudio {
   }
   async Task KomaPick(){await OpenLocalFiles();}
   async Task OpenKoma(bool autoAnalyze){EnsureStudioContext();
-   if(busy||analysisLoading)return;bool fromNative=activePage==0||activePage==2;
+   if(busy||analysisLoading)return;bool fromNative=activePage==0||activePage==2||activePage==4;
    if(fromNative){var asset=NativeAsset();if(asset!=null)SelectSession(asset);else if(currentBase!=null)SelectSession(currentBase);CapturePosition();pendingSeek=cursor;pendingPlay=playing;}
    else {pendingSeek=0;pendingPlay=false;}
    Pause();ViewPage(3);
@@ -99,6 +101,12 @@ namespace SesStudio {
    else if(webReady&&currentAnalysis==ChosenTrack&&fromNative&&currentAnalysis!=null){Transport("seek",pendingSeek);if(pendingPlay)Transport("play");pendingSeek=0;pendingPlay=false;}
    RefreshKoma();
   }
+  /// <summary>Canlı dinleme, perde sayfasının ayrı bir görünümüdür; aynı WebView kullanılır.</summary>
+  async Task OpenLive(){EnsureStudioContext();
+   if(busy||analysisLoading)return;Pause();ViewPage(4);
+   if(web==null||(!webReady&&!webStarting)){autoAnalyzeOnReady=false;await InitializeKoma();}
+  }
+  async void SetLive(bool on){if(webReady&&web!=null&&!closed)try{await web.CoreWebView2.ExecuteScriptAsync("window.studioLive("+(on?"true":"false")+");");}catch{}}
   async Task InitializeKoma(){EnsureStudioContext();
    if(webStarting||closed)return;webStarting=true;webReady=false;RefreshKoma();
    try{
@@ -128,7 +136,7 @@ namespace SesStudio {
    try{BeginInvoke(new Action(async ()=>await HandleStudioMessage(msg)));}catch{}
   }
   async Task HandleStudioMessage(string msg){EnsureStudioContext();try{
-    if(msg=="ready"){webReady=true;webStarting=false;if(reloadForAnalysis){reloadForAnalysis=false;analysisLoading=false;currentAnalysis=null;}web.BringToFront();RefreshKoma();if(autoAnalyzeOnReady&&komaPage.Visible){autoAnalyzeOnReady=false;await AnalyzeSelected();}return;}
+    if(msg=="ready"){webReady=true;webStarting=false;if(reloadForAnalysis){reloadForAnalysis=false;analysisLoading=false;currentAnalysis=null;}web.BringToFront();RefreshKoma();if(activePage==4)SetLive(true);if(autoAnalyzeOnReady&&activePage==3){autoAnalyzeOnReady=false;await AnalyzeSelected();}return;}
     if(msg=="pick"){if(komaPage.Visible)await KomaPick();return;}if(msg.StartsWith("player|")){HandlePlayerMessage(msg);return;}
     if(msg.StartsWith("loaded|")){string id=msg.Substring(7);if(id!=requestedId)return;currentAnalysis=sessionTracks.FirstOrDefault(t=>t.Id==id);analysisLoading=false;requestedId=null;webTime=0;webDuration=currentAnalysis==null?0:Math.Min(600,currentAnalysis.Seconds);webPlaying=webMono=false;progress.Style=ProgressBarStyle.Blocks;progress.Value=0;info.Text="Perde ve nota analizi hazır.";RefreshKoma();if(currentAnalysis!=null){await web.CoreWebView2.ExecuteScriptAsync("window.studioTransport(\"volume\","+ (volume.Value/100.0).ToString(CultureInfo.InvariantCulture)+");window.studioTransport(\"speed\","+SelectedSpeed().ToString(CultureInfo.InvariantCulture)+");window.studioTransport(\"repeat\","+(repeat?"1":"0")+");window.studioTransport(\"seek\","+pendingSeek.ToString(CultureInfo.InvariantCulture)+");"+(pendingPlay?"window.studioTransport(\"play\",0);":""));}pendingSeek=0;pendingPlay=false;return;}
     if(msg.StartsWith("error|")){analysisLoading=false;requestedId=null;progress.Style=ProgressBarStyle.Blocks;progress.Value=0;currentAnalysis=null;pendingSeek=0;pendingPlay=false;webPlaying=webMono=false;RefreshKoma();komaState.Text=info.Text=msg.Substring(6);return;}
@@ -187,7 +195,7 @@ namespace SesStudio {
     await WebStatus("Tam stereo kayıt oturuma eklendi. Orijinal ve önceki temiz kayıtlar korunuyor.");
    }catch(Exception ex){info.Text=cancelled?"İptal edildi":ex.Message;Log(ex.ToString());}
    finally{Delete(output);Busy(false,info.Text);}
-   EnsureStudioContext();TraceTest("Transpose done: "+(result==null?"null":result.Name)+" page="+komaPage.Visible+" analyze="+analyze);if(result!=null&&analyze&&komaPage.Visible){SelectSession(result);await AnalyzeSelected();}
+   EnsureStudioContext();TraceTest("Transpose done: "+(result==null?"null":result.Name)+" page="+komaPage.Visible+" analyze="+analyze);if(result!=null&&analyze&&activePage==3){SelectSession(result);await AnalyzeSelected();}
    return result;
   }
   // Test only on generated isolated tones; no network and no AI inference.

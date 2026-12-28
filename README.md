@@ -13,6 +13,7 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 - **Temizle:** Eski kayıtlar için sesin tonunu değiştirmeyen *Hafif temizlik*, ayrıca daha güçlü filtreler ve isteğe bağlı yapay zekâ modelleri. Orijinal, temizlenmiş ses ve çıkarılan fark aynı konumdan dinlenir.
 - **3 sn dene:** Yöntemleri kısa bir bölümde yan yana karşılaştırır.
 - **Perde ve nota:** 53 komalık AEU sisteminde perde izi, nota, makam ve ahenk. PDF ve MusicXML olarak dışa aktarılır.
+- **Canlı dinle:** Mikrofondan gelen perdeyi büyük harflerle, kaç koma tiz ya da pes olduğuyla gösterir.
 - **Transpoze:** Ahenk, koma, cent ya da yarım sesle; hız değişmez.
 - **İndir:** İzinli bağlantılardan ses ya da video (yt-dlp).
 - Temizlenen ve transpoze edilen her sonuç kayıpsız FLAC olarak kendiliğinden saklanır.
@@ -52,7 +53,7 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
    winget install --id DenoLand.Deno -e
    ```
 
-3. `MakamStudio_v2_3.exe` dosyasını başlat.
+3. `MakamStudio_v2_4.exe` dosyasını başlat.
 
 Windows x64, .NET Framework 4.8 ve WebView2 Runtime gerekir (Windows 11'de hazır gelir). Uygulama imzalı olmadığı için Windows ilk açılışta uyarı gösterebilir.
 

@@ -40,7 +40,7 @@ function wavBlob(pcm){const h=new DataView(new ArrayBuffer(44)),t=(a,s)=>{for(le
 const pcmOf=async(blob,from=0,to=Infinity)=>new Int16Array(await blob.slice(44+from*4,Math.min(blob.size,44+to*4)).arrayBuffer());
 const urls=new WeakMap(),urlOf=b=>{let u=urls.get(b);if(!u)urls.set(b,u=URL.createObjectURL(b));return u;};
 const DB=new Promise(res=>{try{const r=indexedDB.open("makam-studio-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("kayitlar",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});
-async function store(mode,fn){const db=await DB;if(!db)throw Error("Tarayıcı deposu kapalı");return new Promise((res,rej)=>{const t=db.transaction("kayitlar",mode),q=fn(t.objectStore("kayitlar"));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error||Error("Depo hatası"));});}
+async function store(mode,fn){const db=await DB;if(!db)throw Error("Tarayıcı deposu kapalı");return new Promise((res,rej)=>{const t=db.transaction("kayitlar",mode,{durability:"strict"}),q=fn(t.objectStore("kayitlar"));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error||Error("Depo hatası"));});}
 // Saklanan kaydın sesi bellekte değil depoda tutulur; uzun kayıtlarda telefonun belleği dolmaz.
 async function add(t){t.id=crypto.randomUUID();t.time=Date.now();let kept=true;
  try{await store("readwrite",s=>s.put(t));navigator.storage?.persist?.();}catch{kept=false;t.unsaved=true;}
@@ -175,11 +175,11 @@ async function saveApp(name,mime,blob){const step=3<<19,check=r=>{if(!r.startsWi
  return check(APP.bitir()).slice(3);}
 
 // ---------- Perde ve nota ----------
-function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
+function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=7";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
  web.wanted=selected.id;web.id=null;web.playing=false;web.time=web.duration=0;say("Perde ve nota analizi yapılıyor…");tick();f.contentWindow.studioOpen(urlOf(selected.blob),selected.name,selected.id);}
 $("yenile").onclick=()=>openNota(true);
 addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
- if(k==="ready"){web.ready=true;refresh();if(onNota())openNota();}
+ if(k==="ready"){web.ready=true;refresh();if(onNota())openNota();if(page==="canli")f.contentWindow.studioLive(true);}
  else if(k==="pick")$("ac").onclick();
  else if(k==="loaded"&&a[0]===web.wanted){web.id=a[0];web.wanted=null;web.duration=Math.min(600,byId(a[0])?.seconds||0);const w=f.contentWindow;w.studioTransport("volume",$("ses").value/100);w.studioTransport("speed",+$("hiz").value);w.studioTransport("repeat",player.loop?1:0);say(byId(a[0])?.seconds>600?"Analiz hazır. İlk 10 dakika incelendi.":"Analiz hazır");tick();}
  else if(k==="error"){web.wanted=null;say(a.join("|"));}
@@ -245,7 +245,10 @@ async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlant
  if(j?.durum==="bitti")try{const r=await fetch(HELPER+"/dosya/"+j.id);if(!r.ok)throw 0;const f=new File([await r.blob()],j.dosya);while(busy)await new Promise(r=>setTimeout(r,300));await openFiles([f],after);}catch{say("Dosya klasöre indi, ama burada açılamadı.");}}
 
 // ---------- Sayfalar ----------
-function go(p){if(onNota()&&p!=="nota"&&web.ready){$("notaCerceve").contentWindow.studioPause();web.playing=false;}if(p==="nota")player.el.pause();page=p;document.body.dataset.page=p;for(const s of all("main>section"))s.hidden=s.id!=="p-"+p;document.querySelector("main").scrollTop=0;
+// Canlı dinleme, nota sayfasının ayrı bir görünümüdür; iki sekme aynı çerçeveyi kullanır.
+function go(p){const live=p==="canli",f=$("notaCerceve");if(onNota()&&p!=="nota"&&web.ready){f.contentWindow.studioPause();web.playing=false;}if(p==="nota"||live)player.el.pause();
+ if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=7";
+ page=p;document.body.dataset.page=p;$("canliBaslik").hidden=!live;$("notaBaslik").hidden=live;for(const s of all("main>section"))s.hidden=s.id!=="p-"+(live?"nota":p);document.querySelector("main").scrollTop=0;
  if(p==="indir")listFiles();if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
 for(const b of all("[data-go]"))b.onclick=()=>go(b.dataset.go);
 let shown="";

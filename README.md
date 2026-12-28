@@ -31,13 +31,14 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 
 ## Android uygulaması
 
-**[MakamStudio.apk](https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk)** dosyasını telefona indirip aç. Android, bilinmeyen kaynaktan kurulum için izin ister. Android 10 ve üstü gerekir.
+**[MakamStudio.apk](https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk)** dosyasını (24 MB) telefona indirip aç. Android, bilinmeyen kaynaktan kurulum için izin ister. Android 10 ve üstü gerekir.
 
 - Temizleme, 3 sn deneme, perde ve nota, canlı dinleme, transpoze ve dışa aktarma web sürümüyle aynıdır.
 - Dışa aktarılan dosyalar **İndirilenler › Makam Studio** klasörüne kaydedilir.
 - Ses motoru ilk kullanımda iner (yaklaşık 10 MB). Sonra internet gerekmez.
 - Belleği 4 GB ve altındaki telefonlarda en fazla 15, diğerlerinde 30 dakikalık kayıt açılır.
-- Bağlantıdan indirme ve yapay zekâ modelleri yoktur.
+- **İndir:** İzinli bağlantılardan ses indirir ve aynı klasöre kaydeder. Video, sitenin tek dosya olarak verdiği düşük çözünürlükte iner. İndirme bozulursa **İndirme motorunu güncelle** düğmesi yt-dlp'yi yeniler.
+- Yapay zekâ modelleri yoktur.
 - Uygulamayı kaldırırsan içindeki kayıtlar da silinir; saklamak istediklerini dışa aktar.
 
 ## Kurulum
@@ -78,7 +79,7 @@ Kurulumdan sonra **İnce ayar › Modelleri tara** düğmesine bas. Kurulum beti
 powershell -ExecutionPolicy Bypass -File .\build_makam_v2.ps1
 ```
 
-İndirici için `build_indirici.ps1`, web sürümünün nota sayfası için `python nota_hazirla.py` çalıştırılır. Web sürümü `docs` klasöründedir ve derleme istemez. Android uygulaması aynı sayfaları kullanır; `android` klasöründe `gradlew assembleRelease` ile derlenir (JDK 17, Android SDK 34).
+İndirici için `build_indirici.ps1`, web sürümünün nota sayfası için `python nota_hazirla.py` çalıştırılır. Web sürümü `docs` klasöründedir ve derleme istemez. Android uygulaması aynı sayfaları kullanır; `android` klasöründe `gradlew assembleRelease` ile derlenir (JDK 17, Android SDK 34, Python 3.11).
 
 Windows'la gelen .NET Framework derleyicisi yeterlidir. Kaynak kod `KomaStudioNext` klasöründedir.
 

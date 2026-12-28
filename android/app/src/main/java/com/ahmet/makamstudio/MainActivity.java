@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -27,6 +28,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -38,6 +42,8 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Web sürümünü telefonda çalıştırır; dosya seçme, kaydetme, mikrofon ve geri tuşunu Android'e bağlar. */
 public class MainActivity extends Activity {
@@ -113,6 +119,12 @@ public class MainActivity extends Activity {
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".m4a")) return "audio/mp4";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".webm")) return "audio/webm";
+        if (p.endsWith(".opus") || p.endsWith(".ogg")) return "audio/ogg";
+        if (p.endsWith(".mp4")) return "video/mp4";
+        if (!p.endsWith(".js") && !p.endsWith("+esm")) return "application/octet-stream";
         return "text/javascript";
     }
 
@@ -148,12 +160,43 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Python ilk indirmede başlar; uygulamanın açılışını yavaşlatmaz. */
+    private synchronized PyObject downloader() {
+        boolean first = !Python.isStarted();
+        if (first) Python.start(new AndroidPlatform(getApplicationContext()));
+        PyObject module = Python.getInstance().getModule("indirici");
+        if (first || solver == null) { solver = new Solver(); module.callAttr("hazirla", new File(getFilesDir(), "yt-dlp").getPath(), solver); }
+        return module;
+    }
+
+    private Solver solver;
+
+    /** yt-dlp'nin verdiği betiği, uygulamanın sayfalarından ayrı ve internete kapalı boş bir sayfada çalıştırır. */
+    public final class Solver {
+        public String calistir(String code) {
+            CompletableFuture<String> answer = new CompletableFuture<>();
+            runOnUiThread(() -> {
+                WebView box = new WebView(MainActivity.this);
+                box.getSettings().setJavaScriptEnabled(true);
+                box.getSettings().setBlockNetworkLoads(true);
+                box.evaluateJavascript("(function(){let out='';const console={log:x=>{out+=x;},warn(){},error(){}};try{" + code + "\n;return out;}catch(e){return JSON.stringify({type:'error',error:String(e)});}})()", r -> { answer.complete(r); box.destroy(); });
+            });
+            try {
+                String json = answer.get(60, TimeUnit.SECONDS);
+                String result = new org.json.JSONArray("[" + json + "]").optString(0, "");
+                android.util.Log.i("MakamStudio", "JavaScript adımı: " + result.length() + " karakter, " + (result.startsWith("{\"type\":\"error\"") ? result.substring(0, Math.min(200, result.length())) : "tamam"));
+                return result;
+            } catch (Exception e) { return ""; }
+        }
+    }
+
     private final class Client extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (HOST.equals(u.getHost())) {
                 String path = u.getPath() == null ? "" : u.getPath();
                 try { if (path.startsWith("/site/") && !path.contains("..")) return reply(type(path), getAssets().open(path.substring(1))); } catch (IOException ignored) { }
+                if (path.equals("/indirilen")) try { File f = new File(downloader().callAttr("yol").toString()); return reply(type(f.getName()), new FileInputStream(f)); } catch (Exception ignored) { }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), null);
             }
             if ("GET".equals(r.getMethod()) && u.toString().startsWith(CDN)) try { return reply(type(u.getPath()), engine(u.toString())); } catch (Exception e) { return null; }
@@ -257,6 +300,45 @@ public class MainActivity extends Activity {
             String saved = r.substring(3);
             runOnUiThread(() -> Toast.makeText(MainActivity.this, "İndirilenler › " + FOLDER + ": " + saved, Toast.LENGTH_LONG).show());
             return "ok";
+        }
+
+        @JavascriptInterface public String indirBasla(String url, String kind) {
+            try { return downloader().callAttr("basla", url, kind, new File(getCacheDir(), "indir").getPath()).toString(); } catch (RuntimeException e) { return "İndirme başlatılamadı: " + e.getMessage(); }
+        }
+
+        @JavascriptInterface public String indirDurum() { return downloader().callAttr("durum").toString(); }
+
+        @JavascriptInterface public void indirIptal() { downloader().callAttr("iptal"); }
+
+        /** İndirme motorunu yeniler; ağ beklediği için sonucu sayfaya ayrıca bildirir. */
+        @JavascriptInterface public void indirGuncelle() {
+            new Thread(() -> {
+                String r;
+                try { r = downloader().callAttr("guncelle").toString(); } catch (RuntimeException e) { r = "Güncellenemedi."; }
+                String text = org.json.JSONObject.quote(r);
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript("appGuncellendi(" + text + ")", null); });
+            }).start();
+        }
+
+        /** İnen dosyayı olduğu gibi İndirilenler/Makam Studio klasörüne koyar. */
+        @JavascriptInterface public synchronized String indirKaydet() {
+            File f = new File(downloader().callAttr("yol").toString());
+            String r = ac(f.getName(), type(f.getName()));
+            if (!"ok".equals(r)) return r;
+            try (InputStream in = new FileInputStream(f)) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            } catch (IOException e) { iptal(); return "Dosya yazılamadı. Telefonda yer kalmamış olabilir."; }
+            return bitir();
+        }
+
+        @JavascriptInterface public String pano() {
+            CompletableFuture<String> text = new CompletableFuture<>();
+            runOnUiThread(() -> {
+                ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+                text.complete(c == null || c.getItemCount() == 0 ? "" : c.getItemAt(0).coerceToText(MainActivity.this).toString());
+            });
+            try { return text.get(3, TimeUnit.SECONDS); } catch (Exception e) { return ""; }
         }
 
         @JavascriptInterface public void ekranAcik(boolean on) { listening = on; keepScreen(); }

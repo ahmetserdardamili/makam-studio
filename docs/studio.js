@@ -90,7 +90,7 @@ $("ses").oninput=()=>{player.el.volume=player.volume();if(onNota())transport("vo
 let awake=false,dragging=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
 function tick(){const n=onNota(),t=n?web.time:player.el.currentTime||0,d=n?web.duration:player.blob?player.el.duration||0:0,play=n?web.playing:!player.el.paused&&!!player.blob;
  $("sure").textContent=time(t)+" / "+time(d);if(!dragging)$("konum").value=d?t/d*1000:0;
- $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();if(APP&&awake!==(play||busy))APP.mesgul(awake=play||busy);return play;}
+ $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();const on=play||busy||!!downloading;if(APP&&awake!==on)APP.mesgul(awake=on);return play;}
 (function loop(){if(!player.el.paused||web.playing)tick();requestAnimationFrame(loop);})();
 
 // ---------- Dalga formları ----------
@@ -194,23 +194,40 @@ async function blocked(){for(const name of ["loopback-network","local-network-ac
 async function ask(path,body){let r;try{r=await fetch(HELPER+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}catch{setHelper(null);throw Error(await blocked()?"Tarayıcı bu siteye yerel ağ izni vermiyor. Adres çubuğunun solundaki simgeden izni aç, sonra yeniden dene.":"İndiriciye ulaşılamadı. Penceresi açık mı?");}
  const j=await r.json();if(!r.ok)throw Error(j.hata||"İndirici isteği kabul etmedi.");return j;}
 function setHelper(s){helper=s;$("baglan").hidden=!!s;$("klasor").textContent=s?s.klasor:"İndirici bağlanınca burada yazar";refresh();}
-async function connect(quiet){try{const s=await ask("/durum");setHelper(s);localStorage.setItem("makam.indirici","1");$("baglanDurum").textContent="";if(!s.hazir)showDownload("Eksik program var","yt-dlp ya da FFmpeg kurulu değil. Kurulum komutları GitHub sayfasında.");const old=JSON.parse(sessionStorage.getItem("makam.is")||"null");if(old&&!downloading)follow({id:old.id,durum:"hazirlaniyor"},old.after);}catch(e){if(!quiet)$("baglanDurum").textContent=e.message;}}
+async function connect(quiet){if(APP)return;try{const s=await ask("/durum");setHelper(s);localStorage.setItem("makam.indirici","1");$("baglanDurum").textContent="";if(!s.hazir)showDownload("Eksik program var","yt-dlp ya da FFmpeg kurulu değil. Kurulum komutları GitHub sayfasında.");const old=JSON.parse(sessionStorage.getItem("makam.is")||"null");if(old&&!downloading)follow({id:old.id,durum:"hazirlaniyor"},old.after);}catch(e){if(!quiet)$("baglanDurum").textContent=e.message;}}
 $("baglanBtn").onclick=()=>{$("baglanDurum").textContent="Bağlanıyor…";connect();};
 $("bicim").onchange=()=>refresh();
-$("yapistir").onclick=async()=>{try{$("url").value=(await navigator.clipboard.readText()).trim();}catch{$("url").focus();say("Yapıştırmak için Ctrl + V kullan.");}};
+$("yapistir").onclick=async()=>{if(APP){$("url").value=(/https?:\/\/\S+/i.exec(APP.pano())||[""])[0];if(!$("url").value)say("Panoda bağlantı yok.");return;}try{$("url").value=(await navigator.clipboard.readText()).trim();}catch{$("url").focus();say("Yapıştırmak için Ctrl + V kullan.");}};
 $("klasorSec").onclick=async()=>{say("Klasörü açılan Windows penceresinden seç.");try{setHelper(await ask("/klasor",{}));say("Hazır");}catch(e){say(e.message);}};
 // Klasör, indiricinin kendi penceresinden de değişebilir.
 async function checkFolder(){if(page!=="indir"||!helper||downloading||document.hidden)return;try{const s=await ask("/durum");if(helper&&(s.klasor!==helper.klasor||s.hazir!==helper.hazir))setHelper(s);}catch{}}
 setInterval(checkFolder,2000);addEventListener("focus",checkFolder);
 $("klasorAc").onclick=()=>ask("/klasor-ac",{}).catch(e=>say(e.message));
-$("indirIptal").onclick=()=>ask("/iptal",{}).catch(e=>say(e.message));
+$("indirIptal").onclick=()=>APP?APP.indirIptal():ask("/iptal",{}).catch(e=>say(e.message));
 function showDownload(title,detail="",file="",pct=null){$("indirDurum").hidden=false;$("iDurum").textContent=title;$("iAyrinti").textContent=detail;$("iDosya").textContent=file;$("iYuzde").hidden=pct===null;if(pct!==null)$("iYuzde").value=pct;}
-$("indirForm").onsubmit=async e=>{e.preventDefault();if(downloading||!helper)return;const link=$("url").value.trim(),after=$("bitince").value;if(!/^https?:\/\/\S+$/i.test(link)){showDownload("Bağlantıyı kontrol et");$("url").focus();return;}
+$("indirForm").onsubmit=async e=>{e.preventDefault();if(downloading||!(helper||APP))return;const link=$("url").value.trim(),after=$("bitince").value;if(!/^https?:\/\/\S+$/i.test(link)){showDownload("Bağlantıyı kontrol et");$("url").focus();return;}
+ if(APP)return appDownload(link,after);
  downloading="…";refresh();showDownload("Bağlantı hazırlanıyor…","","",0);let j;
  try{const s=await ask("/durum");if(s.klasor!==helper?.klasor){setHelper(s);throw Error("Klasör değişmiş. Yeni klasöre bakıp yeniden İndir'e bas.");}
   j=await ask("/indir",{url:link,bicim:+$("bicim").value,cozunurluk:+$("cozunurluk").value});
  }catch(x){downloading=null;refresh();showDownload("İndirme başlamadı",x.message);return;}
  sessionStorage.setItem("makam.is",JSON.stringify({id:j.id,after}));follow(j,after);};
+// Android uygulaması: yt-dlp telefonda çalışır. MP3 ve FLAC burada dönüştürülür, diğerleri indiği gibi kaydedilir.
+const FOLDER="İndirilenler › Makam Studio";
+async function appDownload(link,after){const kind=$("bicim").value,convert=kind==="mp3"||kind==="flac",sleep=ms=>new Promise(r=>setTimeout(r,ms));$("motor").hidden=true;
+ downloading="…";refresh();showDownload("Bağlantı hazırlanıyor…","","",0);let j;
+ try{await sleep(50);const r=APP.indirBasla(link,convert?"ses":kind);if(r!=="ok")throw Error(r);
+  do{await sleep(500);j=JSON.parse(APP.indirDurum());if(j.durum==="indiriliyor")showDownload("İndiriliyor · %"+Math.round(j.yuzde),[j.hiz,j.kalan&&"Kalan "+j.kalan].filter(Boolean).join(" · "),"",j.yuzde);}while(j.durum==="hazirlaniyor"||j.durum==="indiriliyor");
+  if(j.durum==="iptal"){showDownload("İptal edildi");return;}if(j.durum!=="bitti"){$("motor").hidden=false;throw Error(j.mesaj);}
+  const original=()=>{const r=APP.indirKaydet();if(!r.startsWith("ok|"))throw Error(r);return FOLDER+" › "+r.slice(3);};
+  let place=convert?"":original(),note="";showDownload(convert?"Dönüştürülüyor…":"İndirildi",convert?"":"Kayıt açılıyor",place);
+  const f=new File([await(await fetch("/indirilen")).blob()],j.dosya);while(busy)await sleep(300);const before=selected;await openFiles([f],"indir");const t=selected!==before?selected:null;if(!t)note=$("durum").textContent;
+  if(convert&&t)place=await work("Dönüştürülüyor…",async()=>{const type=kind==="mp3"?"audio/mpeg":"audio/flac",d=(await call("encode",{pcm:await pcmOf(t.blob),format:kind})).data;return FOLDER+" › "+await saveApp(fileName(t)+"."+kind,type,new Blob([d],{type}));})||"";
+  if(convert&&!place){place=original();note=(note||$("durum").textContent)+" Dosya dönüştürülmeden kaydedildi.";}
+  showDownload("İndirildi",note,place);say(note||"Kaydedildi: "+place);if(t&&after!=="indir")go(after);
+ }catch(x){showDownload("İndirilemedi",x.message);}finally{downloading=null;refresh();}}
+$("motor").onclick=()=>{$("motor").disabled=true;$("iAyrinti").textContent="Güncelleniyor…";APP.indirGuncelle();};
+window.appGuncellendi=text=>{$("motor").disabled=false;$("iAyrinti").textContent=text;};
 // İndirmeyi izler; sayfa yenilenirse kaldığı yerden sürdürür.
 async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlantı hazırlanıyor…","","",0);
  try{for(let first=true;first||j.durum==="hazirlaniyor"||j.durum==="indiriliyor";first=false){j=await ask("/is/"+j.id);if(j.durum==="indiriliyor")showDownload("İndiriliyor · %"+Math.round(j.yuzde),[j.hiz,j.kalan&&"Kalan "+j.kalan].filter(Boolean).join(" · "),"",j.yuzde);if(j.durum==="hazirlaniyor"||j.durum==="indiriliyor")await new Promise(r=>setTimeout(r,500));}
@@ -232,7 +249,7 @@ function refresh(){
  $("kBaslik").textContent=selected?selected.name:"Kayıtlar";$("kMeta").textContent=selected?(selected.method||selected.kind)+" · "+time(selected.seconds)+" · "+dB(selected.info.rms):"Kayıtların cihazından çıkmaz.";
  $("tBaslik").textContent=a?a.name:"Temizle";for(const x of all("[data-source]"))x.textContent=sourceName(a);$("aBilgi").textContent=a?(a.kind==="Orijinal"?"":(a.method||a.kind)+" · ")+time(a.seconds)+" · "+dB(a.info.rms):"Kayıt seçilmedi";$("bBilgi").textContent=b?b.method+" · "+dB(b.stats.rmsB):"Henüz temizlenmedi";$("cBilgi").textContent=b?"Çıkarılan ses · "+dB(b.stats.rmsD):"";
  for(const id of ["temizleBtn","dene","oneri","ayrinti"])$(id).disabled=busy||!a;for(const x of all("[data-export]"))x.disabled=busy||!selected;$("yenile").disabled=!selected||!web.ready;$("sil").disabled=busy;
- const dl=!!downloading||busy;$("indirBtn").disabled=!helper||dl;$("klasorSec").disabled=!helper||dl;$("cozunurluk").disabled=+$("bicim").value<2;$("klasorAc").hidden=!helper;$("indirIptal").hidden=!downloading;
+ const dl=!!downloading||busy;$("indirBtn").disabled=!(helper||APP)||dl;$("klasorSec").disabled=!helper||dl;$("cozunurluk").disabled=!(+$("bicim").value>=2);$("klasorAc").hidden=!helper;$("indirIptal").hidden=!downloading;
  $("caBaslik").textContent=selected?selected.name:"Kayıt seçilmedi";
  const key=page+"|"+(selected?.id||"")+"|"+(b?.id||"");
  if(key!==shown){shown=key;if(page==="nota")openNota();else if(page==="temizle")hear(selected?.kind==="Temizlenmiş"?"b":"a");else if(selected)player.load(selected.blob);else player.unload();}
@@ -250,7 +267,8 @@ if(APP){document.body.classList.add("app");
  // Android çağırır: uygulama arka plana geçince sesi durdurur, geri tuşunda önce açık pencereyi kapatır.
  window.appDuraklat=()=>{player.el.pause();trialAudio.pause();if(web.ready)$("notaCerceve").contentWindow.studioPause();};
  window.appGeri=()=>{const d=document.querySelector("dialog[open]");if(d){d.close();return true;}if(page!=="kayitlar"){go("kayitlar");return true;}return false;};
+ $("klasor").textContent=FOLDER;$("bicim").replaceChildren(...[["ozgun","Özgün ses (en hızlı)"],["mp3","MP3"],["flac","FLAC"],["video","Video (düşük çözünürlük)"]].map(([v,n])=>new Option(n,v)));
  $("bos").querySelector("b").textContent="Kayıt seç";$("yardimBaslik").textContent="Makam Studio "+APP.surum();}
 else if(/Android/.test(navigator.userAgent))$("apk").hidden=false;
-showOptions();refresh();if(sessionStorage.getItem("makam.is"))go("indir");
+showOptions();refresh();if(!APP&&sessionStorage.getItem("makam.is"))go("indir");
 store("readonly",s=>s.getAll()).then(r=>{const old=r.sort((a,b)=>a.time-b.time);tracks=[...old,...tracks];selected=selected||tracks.at(-1)||null;refresh();}).catch(()=>say("Bu "+WHERE+" kayıtlar saklanamıyor; kapatmadan dışa aktar."));

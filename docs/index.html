@@ -7,8 +7,8 @@
 <meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
 <title>Makam Studio Web</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="studio.css?v=4">
-<script defer src="studio.js?v=4"></script>
+<link rel="stylesheet" href="studio.css?v=5">
+<script defer src="studio.js?v=5"></script>
 </head>
 <body data-page="kayitlar">
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -37,7 +37,7 @@
  <button id="ac" class="btn"><svg><use href="#i-plus"/></svg>Dosya aç</button>
  <nav aria-label="Bölümler">
   <button data-go="kayitlar"><svg><use href="#i-library"/></svg><span>Kayıtlar</span></button>
-  <button data-go="indir" class="noApp"><svg><use href="#i-download"/></svg><span>İndir</span></button>
+  <button data-go="indir"><svg><use href="#i-download"/></svg><span>İndir</span></button>
   <button data-go="temizle"><svg><use href="#i-wave"/></svg><span>Temizle</span></button>
   <button data-go="nota"><svg><use href="#i-music"/></svg><span>Perde ve nota</span></button>
  </nav>
@@ -62,7 +62,7 @@
  <section id="p-indir" hidden>
   <div class="narrow">
    <header><h1>Bağlantıdan indir</h1></header>
-   <div class="card form" id="baglan">
+   <div class="card form noApp" id="baglan">
     <b>Önce indiriciyi aç</b>
     <p class="sub">Tarayıcı, bağlantılardan tek başına indiremez. Windows bilgisayarında küçük bir program çalışmalı. Telefon ve tablette kullanılamaz.</p>
     <ol><li><a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudioIndirici.exe">MakamStudioIndirici.exe</a> dosyasını indir ve aç.</li><li>Penceresi açıkken aşağıdaki düğmeye bas. Tarayıcı izin isterse onayla.</li></ol>
@@ -70,11 +70,11 @@
    </div>
    <form class="card form" id="indirForm">
     <label>Bağlantı<span class="row"><input id="url" type="url" autocomplete="off" placeholder="https://"><button type="button" class="btn" id="yapistir">Yapıştır</button></span></label>
-    <div class="three"><label>Biçim<select id="bicim"><option value="0">MP3</option><option value="1">FLAC</option><option value="2">MP4 video</option><option value="3">Özgün video</option></select></label><label>Video çözünürlüğü<select id="cozunurluk" disabled><option value="0">En iyi</option><option value="1">1080p</option><option value="2">720p</option><option value="3">480p</option></select></label><label>Bitince<select id="bitince"><option value="nota">Perde ve notayı aç</option><option value="temizle">Temizlemeye geç</option><option value="kayitlar">Kayıtlara ekle</option></select></label></div>
-    <div class="label">Bu klasöre indirilecek<span class="row"><output id="klasor" class="path">İndirici bağlanınca burada yazar</output><button type="button" class="btn" id="klasorSec">Değiştir</button></span></div>
+    <div class="three"><label>Biçim<select id="bicim"><option value="0">MP3</option><option value="1">FLAC</option><option value="2">MP4 video</option><option value="3">Özgün video</option></select></label><label class="noApp">Video çözünürlüğü<select id="cozunurluk" disabled><option value="0">En iyi</option><option value="1">1080p</option><option value="2">720p</option><option value="3">480p</option></select></label><label>Bitince<select id="bitince"><option value="nota">Perde ve notayı aç</option><option value="temizle">Temizlemeye geç</option><option value="kayitlar">Kayıtlara ekle</option></select></label></div>
+    <div class="label">Bu klasöre indirilecek<span class="row"><output id="klasor" class="path">İndirici bağlanınca burada yazar</output><button type="button" class="btn noApp" id="klasorSec">Değiştir</button></span></div>
     <button class="btn main wide" id="indirBtn"><svg><use href="#i-download"/></svg>İndir</button>
    </form>
-   <div class="card form" id="indirDurum" hidden><b id="iDurum" role="status"></b><progress id="iYuzde" max="100" value="0"></progress><p id="iDosya" class="path"></p><p class="sub" id="iAyrinti"></p><div class="actions"><button class="btn" id="klasorAc"><svg><use href="#i-folder"/></svg>Klasörü aç</button><button class="btn" id="indirIptal">İptal</button></div></div>
+   <div class="card form" id="indirDurum" hidden><b id="iDurum" role="status"></b><progress id="iYuzde" max="100" value="0"></progress><p id="iDosya" class="path"></p><p class="sub" id="iAyrinti"></p><div class="actions"><button class="btn noApp" id="klasorAc"><svg><use href="#i-folder"/></svg>Klasörü aç</button><button class="btn" id="indirIptal">İptal</button><button class="btn" id="motor" hidden>İndirme motorunu güncelle</button></div></div>
   </div>
  </section>
 
@@ -129,7 +129,7 @@
 <dialog id="dAktar"><form method="dialog"><h2>Dışa aktar</h2><p class="sub" id="dAktarAd"></p><label>Biçim<select id="aktarBicim"><option value="wav">WAV (kayıpsız)</option><option value="flac">FLAC (kayıpsız)</option><option value="mp3">MP3</option></select></label><div class="actions"><button class="btn" value="">Vazgeç</button><button class="btn main" value="ok">Kaydet</button></div></form></dialog>
 <dialog id="dDene"><h2>3 saniyelik deneme</h2><p class="sub">Yöntemleri aynı bölümde karşılaştır. Tam kayıt değişmez.</p><label>Başlangıç <output id="deneYer"></output><input type="range" id="deneKonum" min="0" step="0.1"></label><div id="deneYontem" class="checks"></div><div id="deneSonuc" class="results"></div><div class="actions"><button class="btn" data-close>Kapat</button><button class="btn" id="deneIptal" hidden>İptal</button><button class="btn main" id="deneBtn">Dene</button></div></dialog>
 <dialog id="dAyrinti" class="wideDialog"><h2>Tayf ve ölçüm</h2><p class="sub" id="tayfYer"></p><div class="spec"><p data-source>Orijinal</p><canvas id="tayfA" width="900" height="200"></canvas><p>Temizlenmiş</p><canvas id="tayfB" width="900" height="200"></canvas></div><table id="olcum"></table><p class="sub">Ölçümler ses kalitesi puanı değildir. Farkta müzik duyuyorsan azaltmayı düşür.</p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
-<dialog id="dYardim"><h2 id="yardimBaslik">Makam Studio Web</h2><p class="noApp">Kayıtların bu tarayıcıda işlenir ve saklanır, hiçbir yere gönderilmez. Tarayıcı verilerini silersen kayıtlar da silinir; saklamak istediklerini dışa aktar.</p><p class="onlyApp">Kayıtların bu telefonda işlenir ve saklanır, hiçbir yere gönderilmez. Uygulamayı kaldırırsan kayıtlar da silinir; saklamak istediklerini dışa aktar. Ses motoru ilk kullanımda internetten iner, sonra internetsiz çalışır.</p><table class="noApp"><tr><td>Ctrl + O</td><td>Dosya aç</td></tr><tr><td>Ctrl + L</td><td>Bağlantıdan indir</td></tr><tr><td>Boşluk</td><td>Oynat, duraklat</td></tr><tr><td>← →</td><td>5 saniye geri, ileri</td></tr></table><p class="sub">Yapay zekâ modelleri yalnızca Windows uygulamasında çalışır. Ses motorları: <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm</a> (GPL), <a href="https://github.com/Daninet/rubberband-wasm">Rubber Band</a> (GPL). <a href="https://github.com/ahmetserdardamili/makam-studio">Kaynak kod</a><span class="noApp"> · <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">Android uygulaması</a></span></p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
+<dialog id="dYardim"><h2 id="yardimBaslik">Makam Studio Web</h2><p class="noApp">Kayıtların bu tarayıcıda işlenir ve saklanır, hiçbir yere gönderilmez. Tarayıcı verilerini silersen kayıtlar da silinir; saklamak istediklerini dışa aktar.</p><p class="onlyApp">Kayıtların bu telefonda işlenir ve saklanır, hiçbir yere gönderilmez. Uygulamayı kaldırırsan kayıtlar da silinir; saklamak istediklerini dışa aktar. Yalnızca izinli bağlantılardan indir. Ses motoru ilk kullanımda internetten iner, sonra internetsiz çalışır.</p><table class="noApp"><tr><td>Ctrl + O</td><td>Dosya aç</td></tr><tr><td>Ctrl + L</td><td>Bağlantıdan indir</td></tr><tr><td>Boşluk</td><td>Oynat, duraklat</td></tr><tr><td>← →</td><td>5 saniye geri, ileri</td></tr></table><p class="sub">Yapay zekâ modelleri yalnızca Windows uygulamasında çalışır. Ses motorları: <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm</a> (GPL), <a href="https://github.com/Daninet/rubberband-wasm">Rubber Band</a> (GPL).<span class="onlyApp">İndirme: yt-dlp, Chaquopy ve Python.</span> <a href="https://github.com/ahmetserdardamili/makam-studio">Kaynak kod</a><span class="noApp"> · <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">Android uygulaması</a></span></p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
 <input type="file" id="dosya" accept="audio/*,video/*,.flac,.m4a,.opus,.mkv" multiple hidden>
 </body>
 </html>

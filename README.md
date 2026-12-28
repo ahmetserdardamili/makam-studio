@@ -2,7 +2,7 @@
 
 Türk müziği kayıtları için Windows uygulaması: eski kayıtları temizle, perde ve notasını çıkar, kendi ahengine transpoze et. Bütün işlemler bilgisayarında yapılır, kayıtların hiçbir yere gönderilmez. İnternet yalnızca bağlantıdan indirme ve model kurulumu için gerekir.
 
-Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geçmişte](https://github.com/ahmetserdardamili/ses-studio/tree/52fc85b) duruyor.
+Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geçmişte](https://github.com/ahmetserdardamili/makam-studio/tree/52fc85b) duruyor.
 
 ![Temizle sayfası](gorseller/temizle.png)
 

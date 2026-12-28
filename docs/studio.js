@@ -173,7 +173,8 @@ addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin!==loca
 
 // ---------- Bağlantıdan indirme (Makam Studio İndirici) ----------
 const HELPER="http://127.0.0.1:47821";let helper=null,downloading=null;
-async function ask(path,body){let r;try{r=await fetch(HELPER+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}catch{setHelper(null);throw Error("İndiriciye ulaşılamadı. Penceresi açık mı?");}
+async function blocked(){for(const name of ["loopback-network","local-network-access"])try{return (await navigator.permissions.query({name})).state==="denied";}catch{}return false;}
+async function ask(path,body){let r;try{r=await fetch(HELPER+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}catch{setHelper(null);throw Error(await blocked()?"Tarayıcı bu siteye yerel ağ izni vermiyor. Adres çubuğunun solundaki simgeden izni aç, sonra yeniden dene.":"İndiriciye ulaşılamadı. Penceresi açık mı?");}
  const j=await r.json();if(!r.ok)throw Error(j.hata||"İndirici isteği kabul etmedi.");return j;}
 function setHelper(s){helper=s;$("baglan").hidden=!!s;$("klasor").textContent=s?s.klasor:"İndirici bağlanınca burada yazar";refresh();}
 async function connect(quiet){try{const s=await ask("/durum");setHelper(s);localStorage.setItem("makam.indirici","1");$("baglanDurum").textContent="";if(!s.hazir)showDownload("Eksik program var","yt-dlp ya da FFmpeg kurulu değil. Kurulum komutları GitHub sayfasında.");}catch(e){if(!quiet)$("baglanDurum").textContent=e.message;}}

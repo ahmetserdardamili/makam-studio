@@ -67,3 +67,5 @@ dialog select{background:var(--raised)}td{padding:4px 18px 4px 0;font-size:13px}
 }
 label:has(>output){grid-template-columns:1fr auto}label:has(>output)>input{grid-column:1/-1}
 @media(min-width:761px){#p-temizle{height:100%;min-height:540px}.clean{min-height:0}.methods{overflow:hidden}#ince,#yontemler{overflow:auto;min-height:0;padding-right:4px}}
+.onlyApp,.app .noApp{display:none!important}.app .onlyApp{display:block!important}
+@media(max-width:760px){header{margin-bottom:8px}#p-kayitlar header{flex-wrap:nowrap}#p-kayitlar header .btn{flex:none}#yardim2{padding:0 6px}}

@@ -47,7 +47,7 @@ const rawIn=name=>["-f","s16le","-ar",String(RATE),"-ac","2","-i",name];
 function take(core,name){const u=core.FS.readFile(name);drop(core,name);return new Int16Array(u.buffer,u.byteOffset,u.byteLength>>1);}
 const bytes=pcm=>new Uint8Array(pcm.buffer,pcm.byteOffset,pcm.byteLength);
 
-async function decode(file){
+async function decode(file,limit=3600){
  const core=await ffmpeg();report(2,"Kayıt açılıyor");
  const dir="/giris";try{core.FS.mkdir(dir);}catch{}
  core.FS.mount(core.FS.filesystems.WORKERFS,{blobs:[{name:"kaynak",data:file}]},dir);
@@ -57,7 +57,7 @@ async function decode(file){
   const info=ffLog.join("\n"),stream=/Stream #0:\d+.*Audio:.*/.exec(info);
   if(!stream)throw Error("Bu dosyada ses bulunamadı.");
   const d=/Duration: (\d+):(\d+):([\d.]+)/.exec(info),seconds=d?d[1]*3600+d[2]*60+ +d[3]:0;
-  if(seconds>3600)throw Error("Kayıt çok uzun. Tarayıcıda en fazla 1 saatlik kayıt açılır; daha uzunu için Windows uygulamasını kullan.");
+  if(seconds>limit)throw Error("Kayıt çok uzun. Burada en fazla "+limit/60+" dakikalık kayıt açılır; daha uzunu için Windows uygulamasını kullan.");
   // "-ac 2" tek kanallı kaydı 3 dB kısar; bunun yerine kanal aynı seviyede kopyalanır.
   const mono=/, mono,|, 1 channels/.test(stream[0]);
   const code=await run(["-hide_banner","-i",src,"-map","0:a:0","-vn",...(mono?["-af","pan=stereo|c0=c0|c1=c0"]:["-ac","2"]),"-ar",String(RATE),"-c:a","pcm_s16le","-f","s16le","ses.raw"],seconds,[5,90]);
@@ -266,7 +266,7 @@ async function transpose(pcm,cent){
 }
 
 const OPS={
- async open({file}){const pcm=await decode(file);report(95,"Dalga formu çiziliyor");return {pcm,info:inspect(pcm)};},
+ async open({file,limit}){const pcm=await decode(file,limit);report(95,"Dalga formu çiziliyor");return {pcm,info:inspect(pcm)};},
  async clean({pcm,options,source,quiet}){const r=await clean(pcm,options,source,quiet);return {...r,info:inspect(r.pcm),diffInfo:inspect(r.diff)};},
  async transpose({pcm,cent}){const r=await transpose(pcm,cent);return {pcm:r,info:inspect(r)};},
  async encode({pcm,format}){return {data:await encode(pcm,format)};},

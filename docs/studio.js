@@ -1,5 +1,9 @@
 "use strict";
 const RATE=48000,$=id=>document.getElementById(id),all=(q,r=document)=>[...r.querySelectorAll(q)];
+// Android uygulamasında aynı sayfa çalışır; APP dosya kaydetme ve ekran için Android köprüsüdür.
+const APP=window.MakamAndroid||null,WHERE=APP?"telefonda":"tarayıcıda";
+// Uzun kayıt telefonun belleğini doldurur; sınır belleğe göre konur (4 GB ve altı 15, üstü 30 dakika).
+const LIMIT=!APP?3600:(navigator.deviceMemory||2)>4?1800:900;
 const METHODS=[
  {key:"hafif",name:"Hafif temizlik",note:"Sesin tonunu değiştirmez",o:{engine:"gentle",click:42,crackle:0,nr:8,floor:-45,band:0,cut:0,profil:"degisken"}},
  {key:"nazik",name:"Nazik müzik",note:"Müziği koruyarak gürültüyü azaltır",o:{engine:"music",click:40,crackle:15,nr:12,floor:-45,band:0,cut:0,profil:"sessiz"}},
@@ -16,7 +20,7 @@ const byId=id=>tracks.find(t=>t.id===id);
 
 // ---------- Ses işleyicisi ----------
 let worker=null,seq=0,pending=null,stopped=false;
-function startWorker(){worker=new Worker("isleyici.js?v=1");
+function startWorker(){worker=new Worker("isleyici.js?v=2");
  worker.onmessage=({data:d})=>{const p=pending;if(!p||d.id!==p.id)return;
   if(d.type==="progress"){if(d.text)p.text=d.text;say(p.text);$("ilerleme").value=p.from+(p.to-p.from)*d.value/100;return;}
   pending=null;d.type==="done"?p.resolve(d.result):p.reject(Error(d.message));};
@@ -37,20 +41,23 @@ const pcmOf=async(blob,from=0,to=Infinity)=>new Int16Array(await blob.slice(44+f
 const urls=new WeakMap(),urlOf=b=>{let u=urls.get(b);if(!u)urls.set(b,u=URL.createObjectURL(b));return u;};
 const DB=new Promise(res=>{try{const r=indexedDB.open("makam-studio-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("kayitlar",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});
 async function store(mode,fn){const db=await DB;if(!db)throw Error("Tarayıcı deposu kapalı");return new Promise((res,rej)=>{const t=db.transaction("kayitlar",mode),q=fn(t.objectStore("kayitlar"));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error||Error("Depo hatası"));});}
-async function add(t){t.id=crypto.randomUUID();t.time=Date.now();tracks.push(t);select(t);
- try{await store("readwrite",s=>s.put(t));navigator.storage?.persist?.();return true;}catch{t.unsaved=true;refresh();return false;}}
+// Saklanan kaydın sesi bellekte değil depoda tutulur; uzun kayıtlarda telefonun belleği dolmaz.
+async function add(t){t.id=crypto.randomUUID();t.time=Date.now();let kept=true;
+ try{await store("readwrite",s=>s.put(t));navigator.storage?.persist?.();}catch{kept=false;t.unsaved=true;}
+ if(kept)try{const s=await store("readonly",s=>s.get(t.id));t.blob=s.blob;if(t.diff)t.diff=s.diff;}catch{}
+ tracks.push(t);select(t);return kept;}
 const base=t=>t&&t.kind==="Temizlenmiş"&&byId(t.parent)||t;
 const sourceName=t=>!t||t.kind==="Orijinal"?"Orijinal":"Kaynak";
 const result=t=>!t?null:t.kind==="Temizlenmiş"&&byId(t.parent)?t:tracks.filter(x=>x.parent===t.id&&x.kind==="Temizlenmiş").at(-1)||null;
 function select(t){selected=t;refresh();}
 async function openFiles(files,after){files=[...files];if(!files.length)return;let last,lost=0;
- await work("Kayıt açılıyor…",async()=>{for(const [i,f] of files.entries()){const r=await call("open",{file:f},100*i/files.length,100*(i+1)/files.length);
-  const kept=await add(last={name:f.name.replace(/\.[^.]+$/,""),kind:"Orijinal",seconds:r.info.seconds,info:r.info,blob:wavBlob(r.pcm)});if(!kept)lost++;}say(lost?"Açıldı, ama tarayıcıda saklanamadı. Sayfayı kapatmadan dışa aktar.":"Hazır");});
+ await work("Kayıt açılıyor…",async()=>{for(const [i,f] of files.entries()){const r=await call("open",{file:f,limit:LIMIT},100*i/files.length,100*(i+1)/files.length);
+  const kept=await add(last={name:f.name.replace(/\.[^.]+$/,""),kind:"Orijinal",seconds:r.info.seconds,info:r.info,blob:wavBlob(r.pcm)});if(!kept)lost++;}say(lost?"Açıldı, ama "+WHERE+" saklanamadı. Kapatmadan dışa aktar.":"Hazır");});
  if(last)go(after||(page==="indir"?"kayitlar":page));}
 $("dosya").onchange=e=>{openFiles(e.target.files);e.target.value="";};
 $("ac").onclick=$("ac2").onclick=$("bos").onclick=()=>{if(!busy)$("dosya").click();};
 $("sil").onclick=async()=>{const t=selected;if(!t||busy)return;const kids=tracks.filter(x=>x.parent===t.id&&x.kind==="Temizlenmiş").length;
- if(!confirm("“"+t.name+"” bu tarayıcıdan silinsin mi?"+(kids?" Temizlenmiş sürümleri kalır.":"")))return;
+ if(!confirm("“"+t.name+"” bu "+WHERE+"n silinsin mi?"+(kids?" Temizlenmiş sürümleri kalır.":"")))return;
  if(await DB)try{await store("readwrite",s=>s.delete(t.id));}catch{say("Silinemedi. Yeniden dene.");return;}
  player.unload();tracks=tracks.filter(x=>x!==t);if(selected===t)selected=tracks.at(-1)||null;say("Silindi");refresh();};
 
@@ -80,10 +87,10 @@ $("cal").onclick=()=>transport("toggle");$("dur").onclick=()=>transport("stop");
 $("tekrar").onclick=()=>{player.loop=!player.loop;$("tekrar").setAttribute("aria-pressed",player.loop);if(onNota())transport("repeat",player.loop?1:0);};
 $("hiz").onchange=()=>{for(const e of player.els)e.playbackRate=+$("hiz").value;if(onNota())transport("speed",+$("hiz").value);};
 $("ses").oninput=()=>{player.el.volume=player.volume();if(onNota())transport("volume",$("ses").value/100);};
-let dragging=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
+let awake=false,dragging=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
 function tick(){const n=onNota(),t=n?web.time:player.el.currentTime||0,d=n?web.duration:player.blob?player.el.duration||0:0,play=n?web.playing:!player.el.paused&&!!player.blob;
  $("sure").textContent=time(t)+" / "+time(d);if(!dragging)$("konum").value=d?t/d*1000:0;
- $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();return play;}
+ $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();if(APP&&awake!==(play||busy))APP.mesgul(awake=play||busy);return play;}
 (function loop(){if(!player.el.paused||web.playing)tick();requestAnimationFrame(loop);})();
 
 // ---------- Dalga formları ----------
@@ -126,7 +133,7 @@ const quietOf=(t,o)=>o.profil==="konum"?Math.max(0,Math.min(player.el.currentTim
 $("temizleBtn").onclick=()=>work("Temizleniyor…",async()=>{const t=base(selected),m=method,o=job(m);
  const r=await call("clean",{pcm:await pcmOf(t.blob),options:o,quiet:quietOf(t,o)});
  const kept=await add({name:t.name,method:m.name,kind:"Temizlenmiş",parent:t.id,seconds:t.seconds,info:r.info,blob:wavBlob(r.pcm),diff:wavBlob(r.diff),diffInfo:r.diffInfo,stats:r.stats});
- await hear("b");say(kept?"Hazır. Sonuç bu tarayıcıda saklandı.":"Hazır, ama tarayıcıda saklanamadı. Dışa aktar.");});
+ await hear("b");say(kept?"Hazır. Sonuç bu "+WHERE+" saklandı.":"Hazır, ama "+WHERE+" saklanamadı. Dışa aktar.");});
 $("oneri").onclick=()=>work("Kayıt inceleniyor…",async()=>{const t=base(selected),r=await call("advise",{pcm:await pcmOf(t.blob),quiet:t.info.quiet,rms:t.info.rms});method=METHODS[r.strong?2:1];showOptions();say("Öneri: "+method.name+". Önce 3 saniyelik deneme yap.");});
 
 // ---------- 3 saniyelik deneme ----------
@@ -156,10 +163,16 @@ const fileName=t=>(t.name+(t.method?" - "+t.method:"")).replace(/[\\/:*?"<>|\u00
 const exportTrack=()=>page==="temizle"&&current==="c"&&result(selected)?{name:result(selected).name,method:result(selected).method+" - Fark",blob:result(selected).diff}:page==="temizle"&&current==="b"&&result(selected)||page==="temizle"&&current==="a"&&base(selected)||selected;
 for(const b of all("[data-export]"))b.onclick=()=>{const t=exportTrack();if(!t||busy)return;$("dAktarAd").textContent=fileName(t);$("dAktar").returnValue="";$("dAktar").showModal();$("dAktar").onclose=()=>{if($("dAktar").returnValue==="ok")save(t,$("aktarBicim").value);};};
 async function save(t,ext){const name=fileName(t)+"."+ext,mime={wav:"audio/wav",flac:"audio/flac",mp3:"audio/mpeg"}[ext];let target=null;
- if(window.showSaveFilePicker)try{target=await showSaveFilePicker({suggestedName:name,types:[{description:ext.toUpperCase(),accept:{[mime]:["."+ext]}}]});}catch(e){if(e.name==="AbortError")return;}
+ if(!APP&&window.showSaveFilePicker)try{target=await showSaveFilePicker({suggestedName:name,types:[{description:ext.toUpperCase(),accept:{[mime]:["."+ext]}}]});}catch(e){if(e.name==="AbortError")return;}
  await work("Dışa aktarılıyor…",async()=>{const blob=ext==="wav"?t.blob:new Blob([(await call("encode",{pcm:await pcmOf(t.blob),format:ext})).data],{type:mime});
+  if(APP){say("Kaydedildi: İndirilenler › Makam Studio › "+await saveApp(name,mime,blob));return;}
   if(target){const w=await target.createWritable();await w.write(blob);await w.close();say("Kaydedildi: "+target.name);}
   else{const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);say("İndirilenler klasörüne kaydedildi: "+name);}});}
+
+async function saveApp(name,mime,blob){const step=3<<19,check=r=>{if(!r.startsWith("ok"))throw Error(r);return r;};check(APP.ac(name,mime));
+ for(let i=0;i<blob.size;i+=step){if(stopped){APP.iptal();throw new Cancelled();}
+  const text=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error("Kayıt okunamadı."));r.readAsDataURL(blob.slice(i,i+step));});check(APP.yaz(text.slice(text.indexOf(",")+1)));$("ilerleme").value=100*i/blob.size;}
+ return check(APP.bitir()).slice(3);}
 
 // ---------- Perde ve nota ----------
 function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
@@ -173,7 +186,7 @@ addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin!==loca
  else if(k==="player"&&a[0]===web.id){web.time=+a[1];web.duration=+a[2];web.playing=a[3]==="1";tick();}
  else if(k==="transpose"){const t=byId(a[0]),cent=+a[1];if(!t||busy||!Number.isFinite(cent)||Math.abs(cent)>3600)return;f.contentWindow.studioPause();let done,kept;
   await work("Transpoze ediliyor…",async()=>{const r=await call("transpose",{pcm:await pcmOf(t.blob),cent});const label=(cent>0?"+":"")+cent.toFixed(1).replace(".",",")+" cent";kept=await add(done={name:t.name+" · "+label,kind:"Transpoze",parent:t.id,seconds:t.seconds,info:r.info,blob:wavBlob(r.pcm)});});
-  f.contentWindow.studioStatus(done?(kept?"Hazır. Yeni kayıt listeye eklendi.":"Hazır, ama tarayıcıda saklanamadı. Dışa aktar."):$("durum").textContent);if(done){if(onNota())openNota();say(kept?"Transpoze hazır":"Transpoze hazır, ama tarayıcıda saklanamadı. Dışa aktar.");}}});
+  f.contentWindow.studioStatus(done?(kept?"Hazır. Yeni kayıt listeye eklendi.":"Hazır, ama "+WHERE+" saklanamadı. Dışa aktar."):$("durum").textContent);if(done){if(onNota())openNota();say(kept?"Transpoze hazır":"Transpoze hazır, ama "+WHERE+" saklanamadı. Dışa aktar.");}}});
 
 // ---------- Bağlantıdan indirme (Makam Studio İndirici) ----------
 const HELPER="http://127.0.0.1:47821";let helper=null,downloading=null;
@@ -227,11 +240,17 @@ function refresh(){
 
 // ---------- Kısayollar ve sürükle bırak ----------
 $("yardim").onclick=$("yardim2").onclick=()=>$("dYardim").showModal();for(const b of all("[data-close]"))b.onclick=()=>b.closest("dialog").close();
-addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;if(e.ctrlKey&&e.key.toLowerCase()==="o"){e.preventDefault();$("ac").onclick();return;}if(e.ctrlKey&&e.key.toLowerCase()==="l"){e.preventDefault();go("indir");$("url").focus();return;}
+addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;if(e.ctrlKey&&e.key.toLowerCase()==="o"){e.preventDefault();$("ac").onclick();return;}if(!APP&&e.ctrlKey&&e.key.toLowerCase()==="l"){e.preventDefault();go("indir");$("url").focus();return;}
  if(e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key===" "){if(e.target.tagName==="BUTTON")return;e.preventDefault();transport("toggle");}else if(e.key==="ArrowLeft")transport("back");else if(e.key==="ArrowRight")transport("forward");});
 addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dragging");}});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dragging");});
 addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");if(!busy)openFiles(e.dataTransfer.files);});
 addEventListener("beforeunload",e=>{if(busy)e.preventDefault();});
+if(APP){document.body.classList.add("app");
+ // Android çağırır: uygulama arka plana geçince sesi durdurur, geri tuşunda önce açık pencereyi kapatır.
+ window.appDuraklat=()=>{player.el.pause();trialAudio.pause();if(web.ready)$("notaCerceve").contentWindow.studioPause();};
+ window.appGeri=()=>{const d=document.querySelector("dialog[open]");if(d){d.close();return true;}if(page!=="kayitlar"){go("kayitlar");return true;}return false;};
+ $("bos").querySelector("b").textContent="Kayıt seç";$("yardimBaslik").textContent="Makam Studio "+APP.surum();}
+else if(/Android/.test(navigator.userAgent))$("apk").hidden=false;
 showOptions();refresh();if(sessionStorage.getItem("makam.is"))go("indir");
-store("readonly",s=>s.getAll()).then(r=>{const old=r.sort((a,b)=>a.time-b.time);tracks=[...old,...tracks];selected=selected||tracks.at(-1)||null;refresh();}).catch(()=>say("Bu tarayıcıda kayıtlar saklanamıyor; sayfayı kapatmadan dışa aktar."));
+store("readonly",s=>s.getAll()).then(r=>{const old=r.sort((a,b)=>a.time-b.time);tracks=[...old,...tracks];selected=selected||tracks.at(-1)||null;refresh();}).catch(()=>say("Bu "+WHERE+" kayıtlar saklanamıyor; kapatmadan dışa aktar."));

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f1e1d">
+<meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
+<title>Makam Studio Web</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="studio.css">
+<script defer src="studio.js"></script>
+</head>
+<body data-page="kayitlar">
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M14 5l5 15"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4M7.5 7v10M12 3v18M16.5 7v10M21 10v4"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M10 17V5l10-2v12"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M9 20V4M14 20v-8M19 20V7"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 4l12 8-12 8z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z" fill="currentColor"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M11 5l-7 7 7 7M20 5l-7 7 7 7"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M13 5l7 7-7 7"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V6h15m-3-3 3 3-3 3M20 13v5H5m3-3-3 3 3 3"/></symbol>
+<symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
+</svg>
+
+<aside>
+ <div class="brand"><img src="logo.png" alt="" width="32" height="32"><strong>Makam Studio</strong></div>
+ <button id="ac" class="btn"><svg><use href="#i-plus"/></svg>Dosya aç</button>
+ <nav aria-label="Bölümler">
+  <button data-go="kayitlar"><svg><use href="#i-library"/></svg><span>Kayıtlar</span></button>
+  <button data-go="indir"><svg><use href="#i-download"/></svg><span>İndir</span></button>
+  <button data-go="temizle"><svg><use href="#i-wave"/></svg><span>Temizle</span></button>
+  <button data-go="nota"><svg><use href="#i-music"/></svg><span>Perde ve nota</span></button>
+ </nav>
+ <p class="count" id="sayi"></p>
+ <ul class="tracks" id="liste"></ul>
+ <button class="side" id="yardim"><svg><use href="#i-info"/></svg>Hakkında ve kısayollar</button>
+ <a class="side" href="https://github.com/ahmetserdardamili/makam-studio"><svg><use href="#i-desktop"/></svg>Windows uygulaması</a>
+</aside>
+
+<main>
+ <section id="p-kayitlar">
+  <header><h1 id="kBaslik">Kayıtlar</h1><button class="btn onlyMobile" id="ac2"><svg><use href="#i-plus"/></svg>Dosya aç</button></header>
+  <p class="sub" id="kMeta">Kayıtların cihazından çıkmaz.</p>
+  <button id="bos" class="card drop"><svg><use href="#i-folder"/></svg><b>Dosyayı buraya bırak ya da tıkla</b><span>Ses ya da video</span></button>
+  <div id="kDolu" hidden>
+   <div class="card wave big"><canvas id="kDalga" aria-label="Dalga formu"></canvas></div>
+   <div class="actions"><button class="btn main" data-go="temizle"><svg><use href="#i-wave"/></svg>Temizle</button><button class="btn" data-go="nota"><svg><use href="#i-music"/></svg>Perde ve nota</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button><button class="btn quiet" id="sil"><svg><use href="#i-trash"/></svg>Sil</button></div>
+  </div>
+  <ul class="tracks onlyMobile" id="listeMobil"></ul>
+ </section>
+
+ <section id="p-indir" hidden>
+  <div class="narrow">
+   <header><h1>Bağlantıdan indir</h1></header>
+   <div class="card form" id="baglan">
+    <b>Önce indiriciyi aç</b>
+    <p class="sub">Tarayıcı, bağlantılardan tek başına indiremez. Windows bilgisayarında küçük bir program çalışmalı. Telefon ve tablette kullanılamaz.</p>
+    <ol><li><a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudioIndirici.exe">MakamStudioIndirici.exe</a> dosyasını indir ve aç.</li><li>Penceresi açıkken aşağıdaki düğmeye bas. Tarayıcı izin isterse onayla.</li></ol>
+    <button class="btn main" id="baglanBtn">Bağlan</button><p class="sub" id="baglanDurum" role="status"></p>
+   </div>
+   <form class="card form" id="indirForm">
+    <label>Bağlantı<span class="row"><input id="url" type="url" autocomplete="off" placeholder="https://"><button type="button" class="btn" id="yapistir">Yapıştır</button></span></label>
+    <div class="three"><label>Biçim<select id="bicim"><option value="0">MP3</option><option value="1">FLAC</option><option value="2">MP4 video</option><option value="3">Özgün video</option></select></label><label>Video çözünürlüğü<select id="cozunurluk" disabled><option value="0">En iyi</option><option value="1">1080p</option><option value="2">720p</option><option value="3">480p</option></select></label><label>Bitince<select id="bitince"><option value="nota">Perde ve notayı aç</option><option value="temizle">Temizlemeye geç</option><option value="kayitlar">Kayıtlara ekle</option></select></label></div>
+    <div class="label">Bu klasöre indirilecek<span class="row"><output id="klasor" class="path">İndirici bağlanınca burada yazar</output><button type="button" class="btn" id="klasorSec">Değiştir</button></span></div>
+    <button class="btn main wide" id="indirBtn"><svg><use href="#i-download"/></svg>İndir</button>
+   </form>
+   <div class="card form" id="indirDurum" hidden><b id="iDurum" role="status"></b><progress id="iYuzde" max="100" value="0"></progress><p id="iDosya" class="path"></p><p class="sub" id="iAyrinti"></p><div class="actions"><button class="btn" id="klasorAc"><svg><use href="#i-folder"/></svg>Klasörü aç</button><button class="btn" id="indirIptal">İptal</button></div></div>
+  </div>
+ </section>
+
+ <section id="p-temizle" hidden>
+  <header><h1 id="tBaslik">Temizle</h1><button class="btn quiet" id="ayrinti"><svg><use href="#i-chart"/></svg>Tayf ve ölçüm</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
+  <div class="clean">
+   <div class="waves">
+    <div class="card wave" data-src="a"><p><b class="blue">Orijinal</b><span id="aBilgi"></span></p><canvas></canvas></div>
+    <div class="card wave" data-src="b"><p><b class="acc">Temizlenmiş</b><span id="bBilgi"></span></p><canvas></canvas></div>
+    <div class="card wave" data-src="c"><p><b class="amber">Fark</b><span id="cBilgi"></span></p><canvas></canvas></div>
+    <div class="abc"><div class="seg" role="group" aria-label="Dinlenen ses"><button data-src="a">Orijinal</button><button data-src="b">Temizlenmiş</button><button data-src="c">Fark</button></div><label class="switch"><input type="checkbox" id="esit" checked>Eşit ses</label><label class="switch"><input type="checkbox" id="guclu" checked>Fark +10 dB</label></div>
+   </div>
+   <div class="card methods">
+    <div class="seg" role="group"><button id="mYontem" aria-pressed="true">Yöntem</button><button id="mInce" aria-pressed="false">İnce ayar</button></div>
+    <div id="yontemler" role="listbox" aria-label="Temizleme yöntemi"></div>
+    <div id="ince" hidden>
+     <label>İşleme<select data-o="engine"><option value="music">Müzik korumalı</option><option value="classic">Klasik</option></select></label>
+     <label>Gürültü örneği<select data-o="profil"><option value="sessiz">En sessiz bölüm</option><option value="konum">Çalma konumu</option><option value="degisken">Kayıt boyunca</option></select></label>
+     <label>Çıt pat onarımı <output></output><input type="range" data-o="click" min="0" max="100"></label>
+     <label data-music>İnce çıtırtı <output></output><input type="range" data-o="crackle" min="0" max="100"></label>
+     <label>Gürültü azaltma <output></output><input type="range" data-o="nr" min="0" max="36" data-unit=" dB"></label>
+     <label>Gürültü sınırı <output></output><input type="range" data-o="floor" min="-70" max="-20" data-unit=" dB"></label>
+     <label data-music>Azaltma bölgesi<select data-o="band"><option value="0">Tüm frekanslar</option><option value="2000">2 kHz ve üstü</option><option value="4000">4 kHz ve üstü</option></select></label>
+     <label>Tizleri kes<select data-o="cut"><option value="0">Kapalı</option><option value="12000">12 kHz</option><option value="9000">9 kHz</option><option value="7000">7 kHz</option><option value="5000">5 kHz</option></select></label>
+     <label>Uğultu filtresi<select data-o="rumble"><option value="0">Kapalı</option><option value="25">25 Hz</option><option value="40">40 Hz</option><option value="60">60 Hz</option></select></label>
+     <label class="check" data-music><input type="checkbox" data-o="protect">Müziği koru</label>
+     <label class="check"><input type="checkbox" data-o="hum">50 Hz şebeke sesini azalt</label>
+     <label class="check"><input type="checkbox" data-o="declip">Kırpılmış tepeleri onar</label>
+     <button class="btn" id="oneri">Kayda göre öner</button>
+    </div>
+    <button class="btn main wide" id="temizleBtn"><svg><use href="#i-wave"/></svg>Temizle</button>
+    <button class="btn wide" id="dene"><svg><use href="#i-play"/></svg>3 sn dene</button>
+   </div>
+  </div>
+ </section>
+
+ <section id="p-nota" hidden>
+  <header><h1>Perde ve nota</h1><button class="btn quiet" id="yenile">Yeniden analiz et</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
+  <iframe id="notaCerceve" title="Perde ve nota" allow="microphone; autoplay"></iframe>
+ </section>
+</main>
+
+<footer>
+ <div class="now"><b id="caBaslik">Kayıt seçilmedi</b><span id="caDurum"></span></div>
+ <div class="keys"><button id="dur" aria-label="Durdur"><svg><use href="#i-stop"/></svg></button><button id="geri" aria-label="5 saniye geri"><svg><use href="#i-back"/></svg></button><button id="cal" class="round" aria-label="Oynat"><svg><use href="#i-play"/></svg></button><button id="ileri" aria-label="5 saniye ileri"><svg><use href="#i-forward"/></svg></button><button id="tekrar" aria-label="Tekrar çal" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button></div>
+ <input type="range" id="konum" min="0" max="1000" value="0" aria-label="Konum"><span id="sure">00:00 / 00:00</span>
+ <select id="hiz" aria-label="Çalma hızı"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+ <label class="vol"><svg><use href="#i-volume"/></svg><input type="range" id="ses" min="0" max="100" value="85" aria-label="Ses"></label>
+</footer>
+<div class="status"><span id="durum" role="status">Hazır</span><progress id="ilerleme" max="100" value="0" hidden></progress><button id="iptal" hidden>İptal</button></div>
+
+<dialog id="dAktar"><form method="dialog"><h2>Dışa aktar</h2><p class="sub" id="dAktarAd"></p><label>Biçim<select id="aktarBicim"><option value="wav">WAV (kayıpsız)</option><option value="flac">FLAC (kayıpsız)</option><option value="mp3">MP3</option></select></label><div class="actions"><button class="btn" value="">Vazgeç</button><button class="btn main" value="ok">Kaydet</button></div></form></dialog>
+<dialog id="dDene"><h2>3 saniyelik deneme</h2><p class="sub">Yöntemleri aynı bölümde karşılaştır. Tam kayıt değişmez.</p><label>Başlangıç <output id="deneYer"></output><input type="range" id="deneKonum" min="0" step="0.1"></label><div id="deneYontem" class="checks"></div><div id="deneSonuc" class="results"></div><div class="actions"><button class="btn" data-close>Kapat</button><button class="btn main" id="deneBtn">Dene</button></div></dialog>
+<dialog id="dAyrinti" class="wideDialog"><h2>Tayf ve ölçüm</h2><p class="sub" id="tayfYer"></p><div class="spec"><p>Orijinal</p><canvas id="tayfA" width="900" height="200"></canvas><p>Temizlenmiş</p><canvas id="tayfB" width="900" height="200"></canvas></div><table id="olcum"></table><p class="sub">Ölçümler ses kalitesi puanı değildir. Farkta müzik duyuyorsan azaltmayı düşür.</p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
+<dialog id="dYardim"><h2>Makam Studio Web</h2><p>Kayıtların bu tarayıcıda işlenir ve saklanır, hiçbir yere gönderilmez. Tarayıcı verilerini silersen kayıtlar da silinir; saklamak istediklerini dışa aktar.</p><table><tr><td>Ctrl + O</td><td>Dosya aç</td></tr><tr><td>Ctrl + L</td><td>Bağlantıdan indir</td></tr><tr><td>Boşluk</td><td>Oynat, duraklat</td></tr><tr><td>← →</td><td>5 saniye geri, ileri</td></tr></table><p class="sub">Yapay zekâ modelleri yalnızca Windows uygulamasında çalışır. Ses motorları: <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm</a> (GPL), <a href="https://github.com/Daninet/rubberband-wasm">Rubber Band</a> (GPL). <a href="https://github.com/ahmetserdardamili/makam-studio">Kaynak kod</a></p><div class="actions"><button class="btn" data-close>Kapat</button></div></dialog>
+<input type="file" id="dosya" accept="audio/*,video/*,.flac,.m4a,.opus,.mkv" multiple hidden>
+</body>
+</html>

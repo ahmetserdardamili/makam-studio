@@ -4,6 +4,8 @@ Türk müziği kayıtları için Windows uygulaması: eski kayıtları temizle, 
 
 Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geçmişte](https://github.com/ahmetserdardamili/makam-studio/tree/52fc85b) duruyor.
 
+**[Tarayıcıda aç: Makam Studio Web](https://ahmetserdardamili.github.io/makam-studio/)** · [Windows uygulaması](#kurulum)
+
 ![Temizle sayfası](gorseller/temizle.png)
 
 ## Neler yapar?
@@ -16,6 +18,16 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 - Temizlenen ve transpoze edilen her sonuç kayıpsız FLAC olarak kendiliğinden saklanır.
 
 ![Perde ve nota sayfası](gorseller/perde.png)
+
+## Web sürümü
+
+[Makam Studio Web](https://ahmetserdardamili.github.io/makam-studio/) kurulum istemez, telefonda da açılır. Temizleme, 3 sn deneme, perde ve nota, transpoze ve dışa aktarma tarayıcıda çalışır. Kayıtların cihazında işlenir ve o tarayıcıda saklanır; hiçbir sunucuya gönderilmez.
+
+- **Bağlantıdan indirme:** Tarayıcı bunu tek başına yapamaz. Windows'ta [MakamStudioIndirici.exe](MakamStudioIndirici.exe) dosyasını açıp sitede **İndir › Bağlan** de. Site, dosyanın hangi klasöre ineceğini yazar. yt-dlp ve FFmpeg kurulu olmalı (komutlar aşağıda).
+- **Yalnızca Windows uygulamasında olanlar:** Yapay zekâ modelleri ve deneysel dalgacık filtresi.
+- Tarayıcıda en fazla 1 saatlik kayıt açılır.
+
+İndirici yalnızca kendi bilgisayarından ve yalnızca bu siteden gelen isteği kabul eder. Kayıt klasörünü site değiştiremez; klasör Windows penceresinden seçilir.
 
 ## Kurulum
 
@@ -55,8 +67,10 @@ Kurulumdan sonra **İnce ayar › Modelleri tara** düğmesine bas. Kurulum beti
 powershell -ExecutionPolicy Bypass -File .\build_makam_v2.ps1
 ```
 
+İndirici için `build_indirici.ps1`, web sürümünün nota sayfası için `python nota_hazirla.py` çalıştırılır. Web sürümü `docs` klasöründedir ve derleme istemez.
+
 Windows'la gelen .NET Framework derleyicisi yeterlidir. Kaynak kod `KomaStudioNext` klasöründedir.
 
 ## Lisanslar
 
-Bu deponun özgün kodu için ayrıca bir dağıtım lisansı belirlenmemiştir. Üçüncü taraf bileşenler kendi lisanslarına tabidir: [perde ve nota bileşenleri](KomaStudioNext/koma/UCUNCU_TARAF.md), [WebView2](KomaStudioNext/WebView2-LICENSE.txt), [FFmpeg](https://ffmpeg.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp). Modelleri kurmadan önce kendi lisanslarını incele.
+Bu deponun özgün kodu için ayrıca bir dağıtım lisansı belirlenmemiştir. Üçüncü taraf bileşenler kendi lisanslarına tabidir: [perde ve nota bileşenleri](KomaStudioNext/koma/UCUNCU_TARAF.md), [WebView2](KomaStudioNext/WebView2-LICENSE.txt), [FFmpeg](https://ffmpeg.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp). Web sürümü [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) (GPL) ve [rubberband-wasm](https://github.com/Daninet/rubberband-wasm) (GPL) kitaplıklarını çalışırken jsDelivr'den yükler. Modelleri kurmadan önce kendi lisanslarını incele.

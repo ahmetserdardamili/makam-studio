@@ -1,65 +1,62 @@
-# Ses Studio 7
+# Makam Studio
 
-Windows masaüstü uygulaması: izinli çevrimiçi video/ses indirme, tarihî müzik kayıtlarında gürültü azaltma ve yerel AI restorasyonu.
+Türk müziği kayıtları için Windows uygulaması: eski kayıtları temizle, perde ve notasını çıkar, kendi ahengine transpoze et. Bütün işlemler bilgisayarında yapılır, kayıtların hiçbir yere gönderilmez. İnternet yalnızca bağlantıdan indirme ve model kurulumu için gerekir.
 
-![Ses Studio restorasyon ekranı](SesStudio_v7_Sony_UI.png)
+Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geçmişte](https://github.com/ahmetserdardamili/ses-studio/tree/52fc85b) duruyor.
 
-**Özellikler**
-- YouTube ve yt-dlp tarafından desteklenen diğer bağlantılardan video/ses indirme.
-- Müzik korumalı DSP, klasik FFmpeg, Aalto U-Net ve Sony SAMECFM.
-- A/B/C (orijinal/sonuç/fark) karşılaştırması, dalga şekilleri, eş zamanlı oynatma, 12 saniyelik deneme.
-- Spektrogram, sinyal ölçümleri, oturum içi sonuç geçmişi; FLAC/WAV/MP3 dışa aktarma.
+![Temizle sayfası](gorseller/temizle.png)
 
-## Windows'ta çalıştırma
+## Neler yapar?
 
-1. Depoyu ZIP olarak indirip çıkart veya clone ile al.
-2. Windows x64 ve .NET Framework 4.8 gerekir. FFmpeg (8.x önerilir), yt-dlp ve gerektiğinde Deno'yu resmi dağıtım kanallarından kur. Yürütülebilir dosyaları PATH'e veya SesStudio_v7.exe yanına ekle.
-3. `SesStudio_v7.exe` dosyasını başlat. Klasik motorlar AI kurulumu olmadan çalışır. İzinli kaynakları indir.
+- **Temizle:** Eski kayıtlar için sesin tonunu değiştirmeyen *Hafif temizlik*, ayrıca daha güçlü filtreler ve isteğe bağlı yapay zekâ modelleri. Orijinal, temizlenmiş ses ve çıkarılan fark aynı konumdan dinlenir.
+- **3 sn dene:** Yöntemleri kısa bir bölümde yan yana karşılaştırır.
+- **Perde ve nota:** 53 komalık AEU sisteminde perde izi, nota, makam ve ahenk. PDF ve MusicXML olarak dışa aktarılır.
+- **Transpoze:** Ahenk, koma, cent ya da yarım sesle; hız değişmez.
+- **İndir:** İzinli bağlantılardan ses ya da video (yt-dlp).
+- Temizlenen ve transpoze edilen her sonuç kayıpsız FLAC olarak kendiliğinden saklanır.
 
-Örnek komutlar (WinGet):
+![Perde ve nota sayfası](gorseller/perde.png)
+
+## Kurulum
+
+1. Depoyu **Code › Download ZIP** ile indir ve bir klasöre çıkart. Dosyaların yerini değiştirme.
+2. FFmpeg'i kur. Bağlantıdan indirme için yt-dlp ve Deno da gerekir:
+
+   ```powershell
+   winget install --id Gyan.FFmpeg -e
+   winget install --id yt-dlp.yt-dlp -e
+   winget install --id DenoLand.Deno -e
+   ```
+
+3. `MakamStudio_v2_3.exe` dosyasını başlat.
+
+Windows x64, .NET Framework 4.8 ve WebView2 Runtime gerekir (Windows 11'de hazır gelir). Uygulama imzalı olmadığı için Windows ilk açılışta uyarı gösterebilir.
+
+Ayrıntılı kullanım: [MakamStudio_v2_KULLANIM.txt](MakamStudio_v2_KULLANIM.txt)
+
+## Yapay zekâ modelleri (isteğe bağlı)
+
+Temel temizlik ve nota özellikleri modelsiz çalışır. Model ağırlıkları bu depoda yoktur; betik onları resmî kaynaklarından indirir. Python 3.11 x64 gerekir.
 
 ```powershell
-winget install --id Gyan.FFmpeg -e
-winget install --id yt-dlp.yt-dlp -e
-winget install --id DenoLand.Deno -e
-```
-
-Komutlardan sonra yeni terminal aç. Uygulamayı kapatıp yeniden açarak güncel PATH'i almasını sağla.
-
-## İsteğe bağlı AI modelleri
-
-Python 3.11 x64 kurulu olmalıdır. Aalto CPU'da çalışır. Sony için uyumlu NVIDIA CUDA GPU ve yeterli VRAM (RTX 4060 Laptop 8 GB üzerinde test edildi) gerekir. Wi-Fi kullan; Sony ile toplam indirmeler birçok GB, kurulu modeller yaklaşık 12 GB disk alanı gerektirebilir.
-
-Önce [Aalto](https://github.com/eloimoliner/denoising-historical-recordings), [Sony](https://github.com/SonyResearch/historical_music_restoration) ve [SAME-L](https://huggingface.co/stabilityai/SAME-L) model ve kaynak lisanslarını incele. Ağırlıklar ve upstream kaynaklar bu depoda yeniden dağıtılmaz. Kurulum yerel dosyaları resmi kaynaklardan indirir. Sony kurulumu kendi izole çalışma ortamını kullanır.
-
-```powershell
-# Python 3.11 çalıştırıcısı PATH'teyse:
 .\setup-ai.ps1 -Model aalto -Python python
-# Sony'yi yalnızca istersen ayrıca kur:
 .\setup-ai.ps1 -Model sony -Python python
 ```
 
-Gerekirse `-Python` parametresine Python 3.11'in tam yolunu yaz. Başarılı kısa model testi sonrasında doğrulama işareti yaratılır. Uygulamada "Model durumunu yenile" ile motoru etkinleştir. Bu kurulum betikleri mevcut V7 doğrulama ortamı temel alınarak hazırlanmıştır; temiz bir makinede uçtan uca kurulum ayrıca doğrulanmalıdır.
+- **[Aalto](https://github.com/eloimoliner/denoising-historical-recordings):** İşlemcide çalışır.
+- **[Sony](https://github.com/SonyResearch/historical_music_restoration)** ve **[SAME-L](https://huggingface.co/stabilityai/SAME-L):** NVIDIA ekran kartı ve yaklaşık 12 GB disk alanı ister. RTX 4060 Laptop (8 GB) üzerinde denendi.
+- **[BABE-2](https://github.com/eloimoliner/BABE2-music-restoration):** Yalnızca uyarlama kodu var, otomatik kurulumu yok. Çok yavaştır ve eksik tizleri tahminle üretir.
+
+Kurulumdan sonra **İnce ayar › Modelleri tara** düğmesine bas. Kurulum betikleri temiz bir bilgisayarda baştan sona denenmedi. Yapay zekâ her kayıtta daha iyi sonuç vermez; orijinal dosyanı sakla.
 
 ## Kaynaktan derleme
 
 ```powershell
-.\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build_makam_v2.ps1
 ```
 
-.NET Framework C# derleyicisi ve WPF sunum kütüphaneleri kullanılır; harici NuGet paketi gerektirmez.
+Windows'la gelen .NET Framework derleyicisi yeterlidir. Kaynak kod `KomaStudioNext` klasöründedir.
 
-## Test ve kullanım
+## Lisanslar
 
-[Kurulum/kullanım](SesStudio_v7_KULLANIM.txt) · [Ölçümler ve V7 araştırma/test raporu](SesStudio_v7_TEST_VE_PLAN.md) · [Araştırma planı](SesStudio_ARASTIRMA_VE_PLAN.md)
-
-Yapay zekâ restorasyonu her kayıtta daha iyi sonuç garanti etmez. Sony üretken yöntemle ayrıntı tahmin edebilir ve frekans dengesini değiştirebilir; orijinal dosyanı sakla, önce kısa denemede dinle. Yerel işlem biçimi 48 kHz stereo PCM16'dır. Örnek müzik, test çıktıları, gerçek kayıtlar ve büyük model ağırlıkları depoya dahil edilmemiştir.
-
-## Harici projeler
-
-- [FFmpeg](https://ffmpeg.org/) ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)
-- [Aalto U-Net / Denoising Historical Recordings](https://github.com/eloimoliner/denoising-historical-recordings)
-- [Sony Research / Historical Music Restoration](https://github.com/SonyResearch/historical_music_restoration)
-- [Stability AI / SAME-L](https://huggingface.co/stabilityai/SAME-L)
-
-Her üçüncü taraf bileşeni kendi lisans ve kullanım şartlarına tabidir. Bu deponun özgün kodu için ayrıca bir dağıtım lisansı belirlenmemiştir.
+Bu deponun özgün kodu için ayrıca bir dağıtım lisansı belirlenmemiştir. Üçüncü taraf bileşenler kendi lisanslarına tabidir: [perde ve nota bileşenleri](KomaStudioNext/koma/UCUNCU_TARAF.md), [WebView2](KomaStudioNext/WebView2-LICENSE.txt), [FFmpeg](https://ffmpeg.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp). Modelleri kurmadan önce kendi lisanslarını incele.

@@ -47,14 +47,14 @@ namespace SesStudio {
  sealed class SpectrumCanvas:Control {
   public SpectralData Data;public double Marker;public string Title;public Color Tint;public Action<double> SelectAt;
   readonly Font labelFont=new Font("Segoe UI",9),headFont=new Font("Segoe UI Semibold",11);
-  public SpectrumCanvas(string name,Color tint){Title=name;Tint=tint;DoubleBuffered=true;BackColor=Color.FromArgb(30,40,53);Cursor=Cursors.Cross;}
+  public SpectrumCanvas(string name,Color tint){Title=name;Tint=tint;DoubleBuffered=true;BackColor=UiInk.Surface;Cursor=Cursors.Cross;}
   Rectangle Chart(){return new Rectangle(62,34,Math.Max(1,Width-125),Math.Max(1,Height-60));}
   protected override void OnMouseDown(MouseEventArgs e){var r=Chart();if(Data!=null&&r.Contains(e.Location)&&SelectAt!=null)SelectAt(Data.Start+Data.Length*(e.X-r.X)/(double)r.Width);}
   protected override void OnPaint(PaintEventArgs e){
    var g=e.Graphics;g.Clear(BackColor);var r=Chart();using(var b=new SolidBrush(Tint))g.DrawString(Title,headFont,b,12,8);
-   if(Data==null){using(var b=new SolidBrush(Color.FromArgb(160,172,190)))g.DrawString("Henüz veri yok / hesaplanıyor",labelFont,b,70,55);return;}
+   if(Data==null){using(var b=new SolidBrush(UiInk.Sub))g.DrawString("Henüz veri yok / hesaplanıyor",labelFont,b,70,55);return;}
    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;g.DrawImage(Data.Image,r);
-   using(var br=new SolidBrush(Color.FromArgb(185,196,212)))using(var pen=new Pen(Color.FromArgb(66,255,255,255))){
+   using(var br=new SolidBrush(UiInk.Sub))using(var pen=new Pen(Color.FromArgb(66,255,255,255))){
     for(int i=0;i<=6;i++){int y=r.Bottom-r.Height*i/6;g.DrawLine(pen,r.Left,y,r.Right,y);g.DrawString((Data.MaxHz*i/6000.0).ToString("0.#")+" k",labelFont,br,9,y-8);}
     for(int i=0;i<=5;i++){int x=r.Left+r.Width*i/5;g.DrawLine(pen,x,r.Top,x,r.Bottom);string v=(Data.Start+Data.Length*i/5).ToString("0.0")+" s";g.DrawString(v,labelFont,br,Math.Min(x,r.Right-40),r.Bottom+3);}
     int px=r.Left+(int)((Marker-Data.Start)/Data.Length*r.Width);if(px>=r.Left&&px<=r.Right){int end=Math.Min(r.Right,px+Math.Max(1,(int)(.8/Data.Length*r.Width)));using(var shade=new SolidBrush(Color.FromArgb(90,255,198,90)))g.FillRectangle(shade,px,r.Top,Math.Max(1,end-px),r.Height);using(var mark=new Pen(Color.White,2))g.DrawLine(mark,px,r.Top,px,r.Bottom);}
@@ -65,13 +65,13 @@ namespace SesStudio {
   protected override void Dispose(bool d){if(d){if(Data!=null)Data.Dispose();labelFont.Dispose();headFont.Dispose();}base.Dispose(d);}
  }
  public sealed class SpectralWindow:Form{
-  readonly string a,b,c;readonly double duration;readonly SpectrumCanvas first=new SpectrumCanvas("A  ORİJİNAL",Color.FromArgb(81,154,242)),second=new SpectrumCanvas("B  TEMİZLENMİŞ",Color.FromArgb(70,210,165));
-  readonly ComboBox zoom=new ComboBox(),hz=new ComboBox(),compare=new ComboBox();readonly TrackBar position=new TrackBar();readonly Label status=new Label(),range=new Label();readonly Button use=new Button(),go=new Button();CancellationTokenSource cancel;int revision;bool closing;
+  readonly string a,b,c;readonly double duration;readonly SpectrumCanvas first=new SpectrumCanvas("A  ORİJİNAL",UiInk.Blue),second=new SpectrumCanvas("B  TEMİZLENMİŞ",UiInk.Accent);
+  readonly ComboBox zoom=new StudioCombo(),hz=new StudioCombo(),compare=new StudioCombo();readonly TrackBar position=new TrackBar();readonly Label status=new Label(),range=new Label();readonly Button use=new StudioButton(),go=new StudioButton();CancellationTokenSource cancel;int revision;bool closing;
   public double Marker{get;private set;}public bool UseProfile{get;private set;}
   public bool TestReady{get{return first.Data!=null&&(b==null||second.Data!=null);}}
-  static Color Bg=Color.FromArgb(17,24,34),Fg=Color.FromArgb(232,238,246),Card=Color.FromArgb(39,50,65);
+  static Color Bg=UiInk.Base,Fg=UiInk.Text,Card=UiInk.Raised;
   public SpectralWindow(string aPath,string bPath,string cPath,double seconds,double cursor){
-   a=aPath;b=bPath;c=cPath;duration=seconds;Marker=Math.Max(0,Math.Min(cursor,duration));Text="Ses Studio | Spektral analiz";ClientSize=new Size(1100,720);MinimumSize=new Size(850,590);StartPosition=FormStartPosition.CenterParent;BackColor=Bg;ForeColor=Fg;Font=new Font("Segoe UI",10);
+   a=aPath;b=bPath;c=cPath;duration=seconds;Marker=Math.Max(0,Math.Min(cursor,duration));Text="Makam Studio | Spektral analiz";ClientSize=new Size(1100,720);MinimumSize=new Size(850,590);StartPosition=FormStartPosition.CenterParent;BackColor=Bg;ForeColor=Fg;Font=new Font("Segoe UI",10);
    var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(14),BackColor=Bg};foreach(int h in new[]{42,42,36})root.RowStyles.Add(new RowStyle(SizeType.Absolute,h));root.RowStyles.Add(new RowStyle(SizeType.Percent,50));root.RowStyles.Add(new RowStyle(SizeType.Percent,50));root.RowStyles.Add(new RowStyle(SizeType.Absolute,50));Controls.Add(root);
    var title=new Label{Text="SPEKTRAL ANALİZ   •   STFT / sabit dBFS ölçeği",ForeColor=Fg,Font=new Font("Segoe UI Semibold",17),Dock=DockStyle.Fill};root.Controls.Add(title,0,0);
    var opts=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4};for(int i=0;i<4;i++)opts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));root.Controls.Add(opts,0,1);Combo(zoom,new[]{"Tam kayıt","30 saniye","10 saniye","2 saniye"});Combo(hz,new[]{"0 – 12 kHz","0 – 6 kHz","0 – 24 kHz"});Combo(compare,c!=null?new[]{"A / B karşılaştır","A / C fark"}:new[]{"A / B karşılaştır"});opts.Controls.Add(zoom,0,0);opts.Controls.Add(hz,1,0);opts.Controls.Add(compare,2,0);range.Dock=DockStyle.Fill;range.TextAlign=ContentAlignment.MiddleRight;opts.Controls.Add(range,3,0);

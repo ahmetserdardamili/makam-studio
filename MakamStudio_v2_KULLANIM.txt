@@ -1,0 +1,44 @@
+﻿MAKAM STUDIO 2 — Yerel masaüstü sürümü
+
+Başlatmak için MakamStudio_v2_3.exe dosyasına çift tıkla.
+
+HIZLI KULLANIM
+1. Dosya aç: Bir ses veya video dosyası seç; boş kayıt alanına da sürükleyebilirsin.
+2. Bağlantıdan indir: İzinli bağlantıyı yapıştır. Varsayılan biçim MP3, hedef
+   Ahmet\ses dosyaları klasörü, indirme sonrası otomatik perde/nota analizi. FLAC, MP4 ve
+   orijinal biçim seçenekleri de bulunur.
+3. Temizle: Sağdaki listeden yöntemi seç (eski kayıtlar için "Hafif temizlik"),
+   Temizle ile kaydın tamamını işle ya da "3 sn dene" ile yöntemleri kısa bir
+   bölümde karşılaştır. Orijinal, Temizlenmiş ve Fark arasında aynı konumdan
+   geçilir. Motor ve filtre değerleri "İnce ayar" sekmesindedir.
+4. Perde ve nota: Perde izi, nota, makam ve ahenk, 53 koma, ayarlar,
+   canlı dinleme, nota düzenleme ve dışa aktarma seçenekleri.
+   Transpoze sekmesinde ahenk, koma, cent veya yarım ses seç. Tam kayıt
+   transpoze edildiğinde oturuma yeni bir kayıt eklenir.
+5. Oynatıcı: Her sayfada alt bölümde aynı konumda. Çalan kaydın adı ve
+   sürümü, oynatma/duraklatma, durdurma, 5 s ileri/geri, tekrar, hız,
+   zaman çizelgesi ve ses seviyesi.
+6. Ctrl+O dosya açar; Ctrl+L bağlantı girişine götürür.
+
+NOTLAR
+- Varsayılan restorasyon motoru Music DSP. Klasik FFmpeg ve Aalto,
+  Sony, Hi-Fi, BABE-2 dahil önceki motorlar yerinde duruyor.
+- Temizlenen ve transpoze edilen her sonuç otomatik olarak FLAC biçiminde
+  "ses dosyaları\Makam Studio Sonuçları" klasörüne kaydedilir. 3 saniyelik
+  karşılaştırmalar saklanmaz. Kaydedilemeyen sonuç varsa kapatırken sorulur.
+- Perde analizi ilk 10 dakika ile sınırlıdır; tam kayıt transpozesinde
+  bu sınır yoktur. Perde analizi baskın melodik sesi izler.
+- İndirme dışındaki analiz, kurulu AI modelleri ve transpoze yereldir.
+- Yeni AI modeli indirilmedi. BABE-2 menü ve kurulum durumu kontrol
+  edildi; yeni ağır AI çıkarımıyla restorasyon kalitesi sınanmadı.
+- İndirme testi yerel bir sentetik MP4 bağlantısı ile gerçekleştirildi;
+  dış platformların tümü ayrı ayrı test edilmedi.
+
+DERLEME: build_makam_v2.ps1
+Kaynak: KomaStudioNext (arayüz, analiz, logo); KomaStudioNext\Engine (ses motoru kaynakları).
+Tasarım referansları: Audacity (transport ve işaretleyiciler), Ocenaudio
+(dalga formu ve kısa ön dinleme), Sonic Visualiser (perde katmanları),
+foobar2000 (kayıt listesi ve kompakt oynatma). Birebir kopya değildir.
+
+
+Ses dosyası indirme ve dışa aktarma işlemlerinde varsayılan klasör: "ses dosyaları" (yoksa Müzik klasörü). Kayıt penceresinde farklı bir konum seçebilirsin.

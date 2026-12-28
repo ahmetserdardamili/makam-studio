@@ -19,6 +19,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--strength', type=float, default=0.85)
     parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--proposed', action='store_true', help='Use the full mono model prediction, as in the authors’ Proposed output')
     parser.add_argument('--chunk-seconds', type=float, default=5.0)
     args = parser.parse_args()
     if args.input.resolve() == args.output.resolve() or args.output.exists():
@@ -102,7 +103,15 @@ def main():
     correction = sig.resample_poly(reconstructed-low, 160, 147)[:frames]
     if len(correction) < frames:
         correction = np.pad(correction, (0, frames-len(correction)))
-    corrected = audio + args.strength * correction[:, None]
+    if args.proposed:
+        # Authors' Proposed examples expose the actual mono network estimate,
+        # not a stereo-side-preserving correction. Resample only for Studio playback.
+        prediction = sig.resample_poly(reconstructed, 160, 147)[:frames]
+        if len(prediction) < frames:
+            prediction = np.pad(prediction, (0, frames-len(prediction)))
+        corrected = (1-args.strength)*audio + args.strength*prediction[:, None]
+    else:
+        corrected = audio + args.strength * correction[:, None]
     clipped = int(np.sum(np.abs(corrected) >= 1.0))
     sf.write(str(args.output), np.clip(corrected, -1, 32767/32768), rate, subtype='PCM_16')
     print(f'STATUS Complete: {frames} frames; {clipped} pre-quantization clips; {time.monotonic()-begin:.1f} s inference', flush=True)

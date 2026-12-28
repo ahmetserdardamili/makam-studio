@@ -1,0 +1,88 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Globalization;
+
+namespace SesStudio {
+ public partial class Studio {
+  readonly ComboBox engineChoice=new StudioCombo(),presetChoice=new StudioCombo();
+  readonly Panel filterHost=new Panel(),dspFilters=new Panel(),aiFilters=new Panel();
+  readonly StudioSlider aiStrength=new StudioSlider(),hybridNoise=new StudioSlider();
+  readonly Label hybridNoiseLabel=new Label(),babeEstimate=new Label(); Label aiAdvice; readonly ComboBox babeMix=new StudioCombo(),babeProfile=new StudioCombo();
+  readonly Label aiStrengthLabel=new Label(),engineHint=new Label(),aiDescription=new Label(),modelStatus=new Label();
+  readonly Label rmsMetric=new Label(),noiseMetric=new Label(),corrMetric=new Label(),clipMetric=new Label(),resultState=new Label();
+  readonly Button rescanModels=new StudioButton();readonly ListBox resultList=new ListBox();
+  sealed class ResultVersion {public string Name,Clean,Delta,Listen;public WaveData B,N;public QualityStats Stats;public override string ToString(){return Name;}}
+  readonly List<ResultVersion> versions=new List<ResultVersion>();bool switchingMode=false,updatingResults=false;int versionNumber=0,lastAiMode=-1;readonly int[] aiStrengthValues={100,65,35,80};
+  static string ModelRoot {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ai_models");}}
+  static string AaltoRoot {get{return Path.Combine(ModelRoot,"aalto");}}
+  static string SonyRoot {get{return Path.Combine(ModelRoot,"sony");}}
+  static string ModelPython(int mode){return Path.Combine(mode==2?AaltoRoot:SonyRoot,"venv","Scripts","python.exe");}
+  static string ModelScript(int mode){return Path.Combine(ModelRoot,mode==2?"aalto_restore.py":mode==5?"babe2_restore.py":"sony_restore.py");}
+  static bool ModelReady(int mode){if(mode<2||mode==4)return true;if(mode==5){string b=Path.Combine(ModelRoot,"babe2");return ModelReady(2)&&File.Exists(ModelPython(5))&&File.Exists(ModelScript(5))&&File.Exists(Path.Combine(b,"verified.txt"))&&File.Exists(Path.Combine(b,"VocalSet_male2_44kHz_6s-8kits.pt"))&&File.Exists(Path.Combine(b,"torch_cache","hub","checkpoints","955717e8-8726e21a.th"))&&Directory.Exists(Path.Combine(b,"fastdeps"))&&Directory.Exists(Path.Combine(b,"sepdeps"))&&Directory.Exists(Path.Combine(b,"source","conf"));}string path=mode==2?AaltoRoot:SonyRoot;return File.Exists(Path.Combine(path,"verified.txt"))&&File.Exists(ModelPython(mode))&&File.Exists(ModelScript(mode))&&(mode==2?File.Exists(Path.Combine(path,"weights","checkpoint.index"))&&File.Exists(Path.Combine(path,"weights","checkpoint.data-00000-of-00001")):File.Exists(Path.Combine(path,"samecfm_40m_fos.pt"))&&File.Exists(Path.Combine(path,"same_l","model.safetensors")));}
+  int Mode {get{return Math.Max(0,engineChoice.SelectedIndex);}}
+  static string ModeName(int mode){return new[]{"Müzik korumalı DSP","Klasik FFmpeg","Aalto Proposed","Sony SAMECFM AI","Hi-Fi restorasyon","BABE-2 vokal restorasyonu"}[Math.Max(0,Math.Min(5,mode))];}
+  static Label Heading(string text,float size=16){return new Label{Text=text,Font=new Font("Segoe UI Semibold",size),ForeColor=Ink,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Margin=new Padding(2,0,2,0)};}
+  static Label Caption(string text){return new Label{Text=text,Font=new Font("Segoe UI",9),ForeColor=Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Margin=new Padding(2,0,2,0)};}
+  static void Row(TableLayoutPanel p,int h){p.RowStyles.Add(new RowStyle(SizeType.Absolute,h));}
+  static TableLayoutPanel Split(params float[] widths){var p=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=widths.Length,RowCount=1,Margin=new Padding(0),Padding=new Padding(0)};foreach(float width in widths)p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,width));return p;}
+  static void DarkCombo(ComboBox c,string[] items){Combo(c,items);c.Font=new Font("Segoe UI",9.5f);c.ItemHeight=24;c.DropDownHeight=240;c.Margin=new Padding(3);}
+  static void SetLabel(Label l,string text,Color color,int size=10){l.Text=text;l.Font=new Font("Segoe UI",size);l.ForeColor=color;l.Dock=DockStyle.Fill;l.TextAlign=ContentAlignment.MiddleLeft;l.AutoEllipsis=true;}
+  void BuildWorkspace(){
+   var g=Table(2,1,Bg);FlexCol(g);AbsCol(g,300);restoration.Controls.Add(g);
+   BuildCompare(g);
+   // Right: choose a method, fine-tune if needed, run.
+   var right=Grid(1,4);right.Padding=new Padding(12);right.Margin=new Padding(0);FlexCol(right);Row(right,42);FlexRow(right);Row(right,48);Row(right,40);g.Controls.Add(right,1,0);
+   var tabs=Split(50,50);Style(methodTab,"Yöntem",false);Style(fineTab,"İnce ayar",false);tabs.Controls.Add(methodTab,0,0);tabs.Controls.Add(fineTab,1,0);right.Controls.Add(tabs,0,0);methodTab.Click+=(s,e)=>ShowFine(false);fineTab.Click+=(s,e)=>ShowFine(true);
+   var host=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0,6,0,6)};right.Controls.Add(host,0,1);BuildMethodList();finePage.Dock=DockStyle.Fill;host.Controls.Add(methodHost);host.Controls.Add(finePage);
+   Style(apply,"Temizle",true);ModernIcon(apply,"wave");apply.Font=new Font("Segoe UI Semibold",11);right.Controls.Add(apply,0,2);Style(preview,"3 sn dene",false);ModernIcon(preview,"play");right.Controls.Add(preview,0,3);uiTips.SetToolTip(preview,"Kaydın kısa bir bölümünde yöntemleri yan yana dinle");
+   BuildFinePage();ShowFine(false);
+   engineChoice.SelectedIndex=0;
+   UpdateMode();
+  }
+  void BuildCompare(TableLayoutPanel g){
+   var center=Table(1,6,Bg);center.Margin=new Padding(0,0,12,0);Row(center,44);for(int i=0;i<3;i++)FlexRow(center,100f/3);Row(center,44);Row(center,26);g.Controls.Add(center,0,0);
+   var head=Table(5,1,Bg);FlexCol(head);for(int i=0;i<3;i++)AbsCol(head,40);AbsCol(head,116);SetLabel(sourceLabel,"Kayıt seçilmedi",Ink,15);sourceLabel.Font=new Font("Segoe UI Semibold",15);head.Controls.Add(sourceLabel,0,0);
+   IconButton((StudioButton)spectrum,"spectrum","Spektrogram");IconButton((StudioButton)qualityView,"chart","Kalite raporu");IconButton((StudioButton)outside,"external","Başka oynatıcıda aç");Style(save,"Dışa aktar",false);ModernIcon(save,"export");
+   head.Controls.Add(spectrum,1,0);head.Controls.Add(qualityView,2,0);head.Controls.Add(outside,3,0);head.Controls.Add(save,4,0);center.Controls.Add(head,0,0);
+   waveA.Dock=waveB.Dock=waveN.Dock=DockStyle.Fill;waveA.Margin=waveB.Margin=waveN.Margin=new Padding(0,4,0,4);waveN.AutoScaleWave=true;center.Controls.Add(waveA,0,1);center.Controls.Add(waveB,0,2);center.Controls.Add(waveN,0,3);waveA.Seek=p=>SeekLane(0,p);waveB.Seek=p=>SeekLane(1,p);waveN.Seek=p=>SeekLane(2,p);
+   var row=Table(5,1,Bg);for(int i=0;i<3;i++)FlexCol(row,33.3f);AbsCol(row,112);AbsCol(row,132);Style(aBtn,"Orijinal",false);Style(bBtn,"Temizlenmiş",false);Style(nBtn,"Fark",false);row.Controls.Add(aBtn,0,0);row.Controls.Add(bBtn,1,0);row.Controls.Add(nBtn,2,0);
+   match.Text="Eşit ses";match.Checked=true;match.Dock=DockStyle.Fill;match.ForeColor=Muted;match.Margin=new Padding(8,3,3,3);match.CheckedChanged+=(s,e)=>{if(media!=null)media.Volume=PlaybackVolume();};uiTips.SetToolTip(match,"Yüksek ses daha iyi sanılmasın diye iki sürümü aynı seviyede çalar");
+   boostC.Text="Farkı yükselt";boostC.Checked=true;boostC.Dock=DockStyle.Fill;boostC.ForeColor=Muted;boostC.CheckedChanged+=(s,e)=>{if(selected==2){bool was=playing||loading;CapturePosition();CloseMedia();if(was)LoadPlayer(true);}RefreshUI();};row.Controls.Add(match,3,0);row.Controls.Add(boostC,4,0);center.Controls.Add(row,0,4);
+   var metrics=Split(31,26,22,21);int column=0;foreach(var l in new[]{rmsMetric,noiseMetric,corrMetric,clipMetric}){SetLabel(l,"",Muted,9);metrics.Controls.Add(l,column++,0);}center.Controls.Add(metrics,0,5);
+  }
+  void BuildFinePage(){
+   var fine=Table(1,6,Card);Row(fine,20);Row(fine,36);Row(fine,22);FlexRow(fine);Row(fine,36);Row(fine,36);finePage.Controls.Add(fine);
+   fine.Controls.Add(Caption("Motor"),0,0);DarkCombo(engineChoice,new[]{"Müzik korumalı DSP","Klasik FFmpeg","Aalto – Proposed (mono)","Sony · SAMECFM AI","Hi-Fi – Temizlik + AI","BABE-2 – Tarihî vokal"});fine.Controls.Add(engineChoice,0,1);SetLabel(engineHint,"",Muted,8);fine.Controls.Add(engineHint,0,2);
+   filterHost.Dock=DockStyle.Fill;filterHost.AutoScroll=true;filterHost.Margin=new Padding(0);fine.Controls.Add(filterHost,0,3);dspFilters.Dock=aiFilters.Dock=DockStyle.Top;dspFilters.Height=346;aiFilters.Height=330;filterHost.Controls.Add(dspFilters);
+   var d=Table(1,13,Card);dspFilters.Controls.Add(d);foreach(int h in new[]{22,26,22,26,22,26,22,36,30,22,36,22,36})Row(d,h);
+   DarkCombo(presetChoice,new[]{"Özel ayar","Nazik müzik","Dengeli cızırtı","Klasik güçlü","Hafif temizlik"});
+   foreach(var l in new[]{clickValue,nrValue,floorValue})SetLabel(l,"",Ink,9);d.Controls.Add(clickValue,0,0);Bar(click,0,100,40);d.Controls.Add(click,0,1);d.Controls.Add(nrValue,0,2);Bar(nr,0,36,12);d.Controls.Add(nr,0,3);d.Controls.Add(floorValue,0,4);Bar(floor,-60,-20,-45);d.Controls.Add(floor,0,5);
+   d.Controls.Add(Caption("Tiz sınırı"),0,6);DarkCombo(cut,new[]{"Kapalı","12 kHz","9 kHz","7 kHz","5 kHz"});d.Controls.Add(cut,0,7);hum.Text="50/100 Hz uğultusunu azalt";hum.Dock=DockStyle.Fill;hum.ForeColor=Ink;hum.Margin=new Padding(0);d.Controls.Add(hum,0,8);
+   d.Controls.Add(Caption("Gürültü örneği"),0,9);DarkCombo(profile,new[]{"En sakin bölüm","Seçili imleç","Kayıt geneli"});d.Controls.Add(profile,0,10);SetLabel(profileLabel,"",Muted,8);d.Controls.Add(profileLabel,0,11);
+   var sample=Split(50,50);Style(profileSet,"İmleçten al",false);Style(autoProfile,"Öner",false);uiTips.SetToolTip(autoProfile,"Kaydı ölçüp uygun yöntemi seçer");sample.Controls.Add(profileSet,0,0);sample.Controls.Add(autoProfile,1,0);d.Controls.Add(sample,0,12);
+   var ap=Table(1,7,Card);aiFilters.Controls.Add(ap);foreach(int h in new[]{80,24,30,36,36,64,44})Row(ap,h);SetLabel(aiDescription,"",Muted,9);ap.Controls.Add(aiDescription,0,0);SetLabel(aiStrengthLabel,"Model etkisi 100%",Ink,9);ap.Controls.Add(aiStrengthLabel,0,1);Bar(aiStrength,0,100,100);ap.Controls.Add(aiStrength,0,2);
+   SetLabel(hybridNoiseLabel,"Profil temizliği 18 dB",Ink,9);var aiRow4=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};aiRow4.Controls.Add(hybridNoiseLabel);ap.Controls.Add(aiRow4,0,3);Bar(hybridNoise,0,24,18);var aiRow5=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};aiRow5.Controls.Add(hybridNoise);ap.Controls.Add(aiRow5,0,4);hybridNoise.ValueChanged+=(s,e)=>hybridNoiseLabel.Text="Profil temizliği "+hybridNoise.Value+" dB";
+   var aiRow6=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};aiAdvice=Caption("Önce 3 saniyede dene.");aiRow6.Controls.Add(aiAdvice);ap.Controls.Add(aiRow6,0,5);SetLabel(modelStatus,"",Muted,8);ap.Controls.Add(modelStatus,0,6);
+   DarkCombo(babeMix,new[]{"Detay koruma (önerilen)","Tam vokal restorasyonu","%50 vokal karışımı"});DarkCombo(babeProfile,new[]{"Tam kalite · 51 adım","Hızlı deneme · 20 adım"});aiRow4.Controls.Add(babeMix);aiRow5.Controls.Add(babeProfile);SetLabel(babeEstimate,"",Amber,9);aiRow6.Controls.Add(babeEstimate);babeMix.SelectedIndexChanged+=(s,e)=>{if(Mode==5){aiStrength.Value=babeMix.SelectedIndex==0?80:100;UpdateBabeEstimate();}};babeProfile.SelectedIndexChanged+=(s,e)=>UpdateBabeEstimate();
+   Style(advanced,"Gelişmiş ayarlar",false);ModernIcon(advanced,"settings");fine.Controls.Add(advanced,0,4);var tools=Split(50,50);Style(rescanModels,"Modelleri tara",false);var journal=new StudioButton();Style(journal,"Günlük",false);journal.Click+=(s,e)=>ShowLog();tools.Controls.Add(rescanModels,0,0);tools.Controls.Add(journal,1,0);fine.Controls.Add(tools,0,5);
+   engineChoice.SelectedIndexChanged+=(s,e)=>{if(switchingMode)return;if(Mode<2)settings.Music=Mode==0;UpdateMode();};presetChoice.SelectedIndexChanged+=(s,e)=>{if(!switchingMode&&presetChoice.SelectedIndex>0)ApplyPreset(presetChoice.SelectedIndex);};aiStrength.ValueChanged+=(s,e)=>{if(lastAiMode>=2)aiStrengthValues[lastAiMode-2]=aiStrength.Value;aiStrengthLabel.Text=(Mode==4?"AI ayrıntı etkisi  ":Mode==5?"Vokal restorasyon etkisi  ":"Model etkisi  ")+aiStrength.Value+"%";};rescanModels.Click+=(s,e)=>{UpdateMode();methodList.Invalidate();info.Text="Modeller yeniden tarandı.";};
+   // Selection holder for A/B switching; the sidebar shows the same results.
+   resultList.SelectedIndexChanged+=(s,e)=>{if(!updatingResults&&!busy&&resultList.SelectedIndex>=0&&resultList.SelectedIndex<versions.Count){CloseMedia();SetVersion(versions[resultList.SelectedIndex]);selected=1;SyncNativeSession();RefreshUI();}};
+  }
+  public void TestBabeMenu(){if(engineChoice.Items.Count!=6||!engineChoice.Items[5].ToString().StartsWith("BABE-2"))throw new IOException("BABE-2 menu entry missing");if(!ModelReady(5))throw new IOException("BABE-2 local runtime is not ready");if(Mode!=0)throw new IOException("Music DSP was not selected on startup");ShowFine(true);engineChoice.SelectedIndex=3;Application.DoEvents();engineChoice.SelectedIndex=5;Application.DoEvents();if(!babeMix.Visible||!babeProfile.Visible||babeMix.Items.Count!=3||babeProfile.Items.Count!=2||aiStrength.Value!=80||!preview.Text.Contains("3 sn"))throw new IOException("BABE-2 controls not visible or incorrectly initialized");}
+  string BabeMixKey{get{return babeMix.SelectedIndex==1?"full":babeMix.SelectedIndex==2?"half":"detail";}}
+  string BabeProfileKey{get{return babeProfile.SelectedIndex==1?"fast":"quality";}}
+  string BabeLabel(int strength){return "BABE-2 / "+(babeMix.SelectedIndex==1?"Tam":babeMix.SelectedIndex==2?"Yarı":"Detay")+" / "+(babeProfile.SelectedIndex==1?"Hızlı":"51 adım")+" / "+strength+"%";}
+  double BabeMinutes(double seconds){double chunks=seconds<=3.012?1:Math.Ceiling(Math.Max(0,seconds-2.972)/2.672)+1;return chunks*(babeProfile.SelectedIndex==1 ? .75 : 6)+.5;}
+  void UpdateBabeEstimate(){if(babeEstimate==null||Mode!=5)return;double m=BabeMinutes(ad!=null?ad.Seconds:3);babeEstimate.Text="3 sn: "+(BabeProfileKey=="fast"?"~1 dk":"~6 dk")+" | Tam kayıt: "+(m>=60?(m/60).ToString("0.0")+" saat":m.ToString("0.0")+" dk")+" (tahmini).";}
+  void UpdateMode(){if(engineChoice.SelectedIndex<0)return;bool ai=Mode>=2;if(ai&&lastAiMode!=Mode){lastAiMode=Mode;aiStrength.Value=Mode==4&&!ModelReady(3)?0:aiStrengthValues[Mode-2];}if(Mode==4&&!ModelReady(3))aiStrength.Value=0;var desired=ai?aiFilters:dspFilters;if(desired.Parent!=filterHost){filterHost.SuspendLayout();filterHost.Controls.Clear();filterHost.Controls.Add(desired);desired.Visible=true;filterHost.ResumeLayout(true);}hybridNoise.Visible=hybridNoiseLabel.Visible=Mode==4;babeMix.Visible=babeProfile.Visible=babeEstimate.Visible=Mode==5;if(aiAdvice!=null)aiAdvice.Visible=Mode!=5;if(Mode==5){babeMix.BringToFront();babeProfile.BringToFront();babeEstimate.BringToFront();}else if(Mode==4){hybridNoise.BringToFront();hybridNoiseLabel.BringToFront();}aiStrengthLabel.Text=(Mode==4?"AI ayrıntı etkisi  ":Mode==5?"Vokal restorasyon etkisi  ":"Model etkisi  ")+aiStrength.Value+"%";engineHint.Text=Mode==4?(ModelReady(3)?"Profil + yerel AI hazır":"Yalnız profil temizliği · Sony kurulu değil"):Mode==5?(ModelReady(5)?"RTX CUDA · Deneysel üretken onarım":"BABE-2 modeli henüz hazır değil"):ai?(ModelReady(Mode)?"Model hazır · yerel çıkarım":"Model henüz doğrulanmadı"):(Mode==0?"AR darbe onarımı + STFT":"FFmpeg restorasyon filtreleri");engineHint.ForeColor=ai&&ModelReady(Mode)?Green:Muted;aiDescription.Text=Mode==2?"Aalto dinleme testindeki Proposed: tam mono U-Net tahmini. %100 önerilir.":Mode==4?"Profil bazlı temizlik + Sony AI ayrıntı onarımı. %0 yalnız temizlik.":Mode==5?"Aalto → HT-Demucs → BABE-2. Vokalin kayıp frekanslarını tahmin eder; sazları ve stereo farkını korur.":"Deneysel latent üretken restorasyon. Eksik ses ayrıntılarını tahmin edebilir.";modelStatus.Text="Aalto: "+(ModelReady(2)?"hazır":"hazır değil")+"  |  Sony: "+(ModelReady(3)?"hazır":"hazır değil")+"\nBABE-2: "+(ModelReady(5)?"hazır (CUDA)":"hazır değil");UpdateBabeEstimate();Labels();if(IsHandleCreated)RefreshUI();}
+  void SelectDspMode(){switchingMode=true;engineChoice.SelectedIndex=settings.Music?0:1;switchingMode=false;UpdateMode();}
+  void DisplayMeasurements(){if(qualityStats==null){rmsMetric.Text=noiseMetric.Text=corrMetric.Text=clipMetric.Text="";}else{var q=qualityStats;rmsMetric.Text="Seviye "+q.OriginalRms.ToString("0.0")+" → "+q.CleanRms.ToString("0.0")+" dB";noiseMetric.Text="Sakin bölüm "+q.QuietReduction.ToString("+0.0;-0.0;0.0")+" dB";corrMetric.Text="Benzerlik "+q.Correlation.ToString("0.0000");clipMetric.Text="Kırpılma "+q.Clipped;} }
+  void ClearVersions(){updatingResults=true;foreach(var v in versions){Delete(v.Clean);Delete(v.Delta);Delete(v.Listen);}versions.Clear();resultList.Items.Clear();updatingResults=false;versionNumber=0;}
+  void CommitVersion(string c,string n,string listen,WaveData b,WaveData d,QualityStats q,string name){CloseMedia();var v=new ResultVersion{Name=(++versionNumber)+"  ·  "+name,Clean=c,Delta=n,Listen=listen,B=b,N=d,Stats=q};updatingResults=true;versions.Add(v);resultList.Items.Add(v);if(versions.Count>5){var old=versions[0];versions.RemoveAt(0);resultList.Items.RemoveAt(0);Delete(old.Clean);Delete(old.Delta);Delete(old.Listen);}resultList.SelectedIndex=versions.Count-1;updatingResults=false;SetVersion(v);selected=1;}
+  void SetVersion(ResultVersion v){clean=v.Clean;residue=v.Delta;residueAudition=v.Listen;bd=v.B;nd=v.N;qualityStats=v.Stats;waveB.Data=bd;waveN.Data=nd;waveB.Sub=v.Name+"  ·  RMS "+bd.Rms.ToString("0.0")+" dBFS";waveN.Sub="RMS "+nd.Rms.ToString("0.0")+" dBFS"+(qualityStats.DeltaClipped>0?"  ·  kırpılmış":"");DisplayMeasurements();}
+ }
+}

@@ -16,6 +16,7 @@ def main():
     parser.add_argument("--strength", type=float, default=.65)
     parser.add_argument("--chunk-sec", type=float, default=5)
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--detail", action="store_true", help="Conservative detail-focused blend for Hi-Fi restoration")
     args=parser.parse_args()
     if not 0<=args.strength<=1 or not 2<=args.chunk_sec<=15:
         raise ValueError("Invalid mix or chunk length")
@@ -90,7 +91,19 @@ def main():
     restored=out[overlap:overlap+len(mono)]/np.maximum(weight[overlap:overlap+len(mono)],1e-6)
     delta=sig.resample_poly(restored-mono,160,147)[:frames]
     if len(delta)<frames: delta=np.pad(delta,(0,frames-len(delta)))
+    if args.detail and len(delta)>64:
+        # Maintain recognizable vocal/body frequencies while using more of the
+        # generative prediction above the gradual 2.2 kHz crossover.
+        sos=sig.butter(2,2200,fs=sr,btype="highpass",output="sos")
+        high=sig.sosfiltfilt(sos,delta).astype(np.float32)
+        delta=.25*delta+.75*high
+        print("STATUS Detail-focused crossover (2.2 kHz); body-preserving blend",flush=True)
     corrected=audio+args.strength*delta[:,None]
+    if args.detail:
+        peak=float(np.max(np.abs(corrected)))
+        if peak>32767/32768:
+            corrected*=((32767/32768)/peak)
+            print("STATUS Peak-safe output gain applied",flush=True)
     clips=int(np.sum(np.abs(corrected)>=1))
     sf.write(str(args.output),np.clip(corrected,-1,32767/32768),sr,subtype="PCM_16")
     print(f"STATUS Complete: {frames} frames; {clips} clips; {time.monotonic()-begin:.1f} sec",flush=True)

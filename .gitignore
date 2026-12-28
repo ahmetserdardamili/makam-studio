@@ -14,3 +14,8 @@ __pycache__/
 *.part
 *.log
 .env
+
+ai_models/babe2/
+ai_models/pip_cache/
+KomaStudioNext/WebViewProfile/
+yerel_test/

@@ -22,4 +22,4 @@ if ($Model -eq 'aalto') {
 if ($LASTEXITCODE -ne 0) { throw 'Model download failed.' }
 & $py 'ai_models\verify_model.py' $Model
 if ($LASTEXITCODE -ne 0) { throw 'Model verification failed.' }
-Write-Host 'Model verified. Refresh model status inside Ses Studio.'
+Write-Host 'Model verified. Refresh the models inside Makam Studio.'

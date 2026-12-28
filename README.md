@@ -54,7 +54,7 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
    winget install --id DenoLand.Deno -e
    ```
 
-3. `MakamStudio_v2_5.exe` dosyasını başlat.
+3. `MakamStudio_v2_6.exe` dosyasını başlat.
 
 Windows x64, .NET Framework 4.8 ve WebView2 Runtime gerekir (Windows 11'de hazır gelir). Uygulama imzalı olmadığı için Windows ilk açılışta uyarı gösterebilir.
 

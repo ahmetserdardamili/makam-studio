@@ -15,8 +15,8 @@ android {
         applicationId = "com.ahmet.makamstudio"
         minSdk = 29
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a"); if (hasProperty("makam.emulator")) abiFilters += "x86_64" }
     }
     signingConfigs {

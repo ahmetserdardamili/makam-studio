@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Metronom</title>
 <style>
-:root{color-scheme:dark;--base:#262624;--side:#1f1e1d;--card:#30302e;--raised:#3e3d3a;--select:#494742;--ink:#e3e1d9;--sub:#a6a49b;--acc:#d97757;accent-color:var(--acc)}
+:root{color-scheme:dark;--base:#212529;--side:#1a1d21;--card:#2b3036;--raised:#383e46;--select:#434b55;--ink:#e2e6ea;--sub:#9da6af;--acc:#86b3d9;accent-color:var(--acc)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--base);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;scrollbar-color:#52504a transparent}
+body{margin:0;background:var(--base);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;scrollbar-color:#4a535d transparent}
 button,select,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}button:active{opacity:.7}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{width:min(640px,100%);margin:0 auto;padding:4px 2px 16px;display:grid;gap:12px}
@@ -17,11 +17,11 @@ main{width:min(640px,100%);margin:0 auto;padding:4px 2px 16px;display:grid;gap:1
 select{width:100%;min-height:42px;border:0;border-radius:9px;background:var(--raised);padding:0 11px;font-size:16px;font-weight:600}
 #vuruslar{display:grid;gap:4px;margin-top:12px}
 #vuruslar span{display:grid;justify-items:center;padding:6px 0 8px;border-radius:8px;background:var(--raised);font-size:13px;font-weight:600;white-space:nowrap}#vuruslar small{font-size:10px;font-weight:400;color:var(--sub)}
-#vuruslar .D{color:#eaa58c}#vuruslar .bos{background:var(--side);color:var(--sub)}#vuruslar .on{background:var(--acc);color:#262624}#vuruslar .on small{color:#262624}
+#vuruslar .D{color:#a9cbe8}#vuruslar .bos{background:var(--side);color:var(--sub)}#vuruslar .on{background:var(--acc);color:#212529}#vuruslar .on small{color:#212529}
 .tempo{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;justify-items:center}.tempo button{width:52px;height:52px;border-radius:50%;background:var(--raised);font-size:26px;line-height:1}
 .tempo label{display:grid;justify-items:center;color:var(--sub);font-size:12px}#bpm{width:3.2em;border:0;background:none;text-align:center;font-size:60px;line-height:1.1;font-weight:600;color:var(--ink);appearance:textfield;-moz-appearance:textfield}#bpm::-webkit-inner-spin-button{appearance:none}
 input[type=range]{width:100%;height:24px;margin:0}#kaydir{margin-top:8px}
-.tus{display:grid;grid-template-columns:1fr 96px;gap:8px}.tus button{min-height:52px;border-radius:12px;background:var(--raised);font-size:16px;font-weight:600}#cal{background:var(--acc);color:#262624}
+.tus{display:grid;grid-template-columns:1fr 96px;gap:8px}.tus button{min-height:52px;border-radius:12px;background:var(--raised);font-size:16px;font-weight:600}#cal{background:var(--acc);color:#212529}
 .ayar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}.ayar label{display:flex;align-items:center;gap:8px;min-height:28px}.ayar input[type=checkbox]{width:20px;height:20px;margin:0}.ayar .ses{flex:1 1 160px;color:var(--sub)}
 #hata{margin:0;color:var(--acc)}#hata:empty{display:none}
 details{color:var(--sub);font-size:12px}summary{cursor:pointer}details p{margin:6px 0 0}a{color:var(--acc)}

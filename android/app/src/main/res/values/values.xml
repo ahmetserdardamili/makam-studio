@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="zemin">#262624</color>
-    <color name="alt">#1f1e1d</color>
+    <color name="zemin">#212529</color>
+    <color name="alt">#1a1d21</color>
     <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/zemin</item>
         <item name="android:statusBarColor">@color/zemin</item>
         <item name="android:navigationBarColor">@color/alt</item>
-        <item name="android:colorAccent">#d97757</item>
+        <item name="android:colorAccent">#86b3d9</item>
     </style>
 </resources>

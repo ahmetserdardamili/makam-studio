@@ -1,6 +1,6 @@
 ﻿MAKAM STUDIO 2 — Yerel masaüstü sürümü
 
-Başlatmak için MakamStudio_v2_5.exe dosyasına çift tıkla.
+Başlatmak için MakamStudio_v2_6.exe dosyasına çift tıkla.
 
 HIZLI KULLANIM
 1. Dosya aç: Bir ses veya video dosyası seç; boş kayıt alanına da sürükleyebilirsin.

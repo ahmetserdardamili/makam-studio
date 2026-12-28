@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 namespace SesStudio {
- // Shared look: warm greys, one accent, filled rounded shapes instead of outlines.
+ // Shared look: cool greys, one accent, filled rounded shapes instead of outlines.
  static class UiTheme {
   [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr h,int attribute,ref int value,int size);
   [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)]static extern int SetWindowTheme(IntPtr h,string app,string ids);

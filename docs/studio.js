@@ -95,14 +95,14 @@ function tick(){const n=onNota(),t=n?web.time:player.el.currentTime||0,d=n?web.d
 
 // ---------- Dalga formları ----------
 function wave(c,info,color,scale=1){const w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1;if(!w||!h)return;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r);}
- const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);const foot=16,m=(h-foot)/2;g.fillStyle="#7c7a72";g.font="11px Segoe UI,system-ui,sans-serif";
+ const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);const foot=16,m=(h-foot)/2;g.fillStyle="#76808a";g.font="11px Segoe UI,system-ui,sans-serif";
  if(!info){return;}
  const steps=w>500?4:2;for(let i=0;i<=steps;i++){g.textAlign=i===0?"left":i===steps?"right":"center";g.fillText(time(info.seconds*i/steps),w*i/steps,h-3);}
  const n=Math.floor(w/3),pos=player.blob&&player.el.duration?player.el.currentTime/player.el.duration*w:0;g.fillStyle=color;
  for(let i=0;i<n;i++){let p=0;const a=Math.floor(i*1500/n),b=Math.max(a+1,Math.floor((i+1)*1500/n));for(let k=a;k<b;k++)p=Math.max(p,info.peaks[k]);const y=Math.max(.7,Math.min(1,p*scale)*m*.95);g.globalAlpha=i*3<pos?1:.62;g.fillRect(i*3,m-y,2,y*2);}
- g.globalAlpha=1;g.fillStyle="#e3e1d9";g.fillRect(Math.max(0,Math.min(w-2,pos)),0,2,h-foot);}
-function drawWaves(){if(page==="kayitlar"&&selected)wave($("kDalga"),selected.info,selected.kind==="Orijinal"?"#8fb0cf":selected.kind==="Transpoze"?"#d6ba78":"#d97757");
- if(page==="temizle"){const a=base(selected),b=result(selected);const cs=all(".waves canvas");wave(cs[0],a?.info,"#8fb0cf");wave(cs[1],b?.info,"#d97757");let s=1;if(b){let m=0;for(const p of b.diffInfo.peaks)m=Math.max(m,p);s=Math.max(1,Math.min(50,.8/Math.max(m,.001)));}wave(cs[2],b?.diffInfo,"#d6ba78",s);}}
+ g.globalAlpha=1;g.fillStyle="#e2e6ea";g.fillRect(Math.max(0,Math.min(w-2,pos)),0,2,h-foot);}
+function drawWaves(){if(page==="kayitlar"&&selected)wave($("kDalga"),selected.info,selected.kind==="Orijinal"?"#a3c4a8":selected.kind==="Transpoze"?"#d6ba78":"#86b3d9");
+ if(page==="temizle"){const a=base(selected),b=result(selected);const cs=all(".waves canvas");wave(cs[0],a?.info,"#a3c4a8");wave(cs[1],b?.info,"#86b3d9");let s=1;if(b){let m=0;for(const p of b.diffInfo.peaks)m=Math.max(m,p);s=Math.max(1,Math.min(50,.8/Math.max(m,.001)));}wave(cs[2],b?.diffInfo,"#d6ba78",s);}}
 new ResizeObserver(drawWaves).observe(document.querySelector("main"));
 for(const c of all(".wave canvas"))c.onclick=e=>{const src=c.closest("[data-src]");if(src&&!srcReady(src.dataset.src))return;const d=player.el.duration;if(d){const r=c.getBoundingClientRect();transport("seek",(e.clientX-r.left)/r.width*d);}if(src)hear(src.dataset.src);};
 
@@ -175,7 +175,7 @@ async function saveApp(name,mime,blob){const step=3<<19,check=r=>{if(!r.startsWi
  return check(APP.bitir()).slice(3);}
 
 // ---------- Perde ve nota ----------
-function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=8";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
+function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=9";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
  web.wanted=selected.id;web.id=null;web.playing=false;web.time=web.duration=0;say("Perde ve nota analizi yapılıyor…");tick();f.contentWindow.studioOpen(urlOf(selected.blob),selected.name,selected.id);}
 $("yenile").onclick=()=>openNota(true);
 addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin===location.origin&&e.source===$("metroCerceve").contentWindow){metro=e.data==="metronom|1";tick();return;}if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
@@ -248,8 +248,8 @@ async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlant
 // Canlı dinleme, nota sayfasının ayrı bir görünümüdür; iki sekme aynı çerçeveyi kullanır.
 const metroStop=()=>$("metroCerceve").contentWindow?.metroDurdur?.();
 function go(p){const live=p==="canli",f=$("notaCerceve");if(onNota()&&p!=="nota"&&web.ready){f.contentWindow.studioPause();web.playing=false;}if(p==="nota"||live)player.el.pause();
- if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=8";
- if(p==="metronom"){player.el.pause();const m=$("metroCerceve");if(!m.src)m.src="metronom.html?v=8";}else metroStop();
+ if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=9";
+ if(p==="metronom"){player.el.pause();const m=$("metroCerceve");if(!m.src)m.src="metronom.html?v=9";}else metroStop();
  page=p;document.body.dataset.page=p;$("canliBaslik").hidden=!live;$("notaBaslik").hidden=live;for(const s of all("main>section"))s.hidden=s.id!=="p-"+(live?"nota":p);document.querySelector("main").scrollTop=0;
  if(p==="indir")listFiles();if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
 for(const b of all("[data-go]"))b.onclick=()=>go(b.dataset.go);

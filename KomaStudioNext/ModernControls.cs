@@ -5,7 +5,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 namespace SesStudio {
  static class UiInk {
-  public static readonly Color Base=Color.FromArgb(38,38,36), Side=Color.FromArgb(31,30,29), Surface=Color.FromArgb(48,48,46), Raised=Color.FromArgb(62,61,58), Select=Color.FromArgb(73,71,66), Line=Color.FromArgb(82,80,74), Text=Color.FromArgb(227,225,217), Sub=Color.FromArgb(166,164,155), Accent=Color.FromArgb(217,119,87), Blue=Color.FromArgb(143,176,207), Amber=Color.FromArgb(214,186,120), Disabled=Color.FromArgb(112,110,102);
+  public static readonly Color Base=Color.FromArgb(33,37,41), Side=Color.FromArgb(26,29,33), Surface=Color.FromArgb(43,48,54), Raised=Color.FromArgb(56,62,70), Select=Color.FromArgb(67,75,85), Line=Color.FromArgb(74,83,93), Text=Color.FromArgb(226,230,234), Sub=Color.FromArgb(157,166,175), Accent=Color.FromArgb(134,179,217), Blue=Color.FromArgb(163,196,168), Amber=Color.FromArgb(214,186,120), Disabled=Color.FromArgb(104,113,123);
   public static GraphicsPath Rounded(RectangleF r,float radius){var p=new GraphicsPath();float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));if(d<=0){p.AddRectangle(r);return p;}p.AddArc(r.Left,r.Top,d,d,180,90);p.AddArc(r.Right-d,r.Top,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.Left,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
   public static Color Mix(Color a,Color b,float f){return Color.FromArgb((int)(a.R+(b.R-a.R)*f),(int)(a.G+(b.G-a.G)*f),(int)(a.B+(b.B-a.B)*f));}
   public static void Icon(Graphics g,string name,RectangleF r,Color c){

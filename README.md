@@ -27,7 +27,7 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 - **Yalnızca Windows uygulamasında olanlar:** Yapay zekâ modelleri ve deneysel dalgacık filtresi.
 - Tarayıcıda en fazla 1 saatlik kayıt açılır.
 
-İndirici yalnızca kendi bilgisayarından ve yalnızca bu siteden gelen isteği kabul eder. Kayıt klasörünü site değiştiremez; klasör Windows penceresinden seçilir.
+İndirici yalnızca kendi bilgisayarından ve yalnızca `ahmetserdardamili.github.io` adresindeki sayfalardan gelen isteği kabul eder. Kayıt klasörünü site değiştiremez; klasör Windows penceresinden seçilir.
 
 ## Kurulum
 

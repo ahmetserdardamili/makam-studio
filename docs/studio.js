@@ -2,7 +2,7 @@
 const RATE=48000,$=id=>document.getElementById(id),all=(q,r=document)=>[...r.querySelectorAll(q)];
 const METHODS=[
  {key:"hafif",name:"Hafif temizlik",note:"Sesin tonunu değiştirmez",o:{engine:"gentle",click:42,crackle:0,nr:8,floor:-45,band:0,cut:0,profil:"degisken"}},
- {key:"nazik",name:"Nazik müzik",note:"Müziği koruyarak azaltır",o:{engine:"music",click:40,crackle:15,nr:12,floor:-45,band:0,cut:0,profil:"sessiz"}},
+ {key:"nazik",name:"Nazik müzik",note:"Müziği koruyarak gürültüyü azaltır",o:{engine:"music",click:40,crackle:15,nr:12,floor:-45,band:0,cut:0,profil:"sessiz"}},
  {key:"dengeli",name:"Dengeli cızırtı",note:"Belirgin cızırtı için",o:{engine:"music",click:50,crackle:25,nr:18,floor:-38,band:2000,cut:0,profil:"degisken"}},
  {key:"guclu",name:"Klasik güçlü",note:"Çok gürültülü kayıtlar; tizleri keser",o:{engine:"classic",click:72,crackle:0,nr:24,floor:-32,band:0,cut:7000,profil:"sessiz"}},
  {key:"ozel",name:"Özel",note:"İnce ayardaki değerler"}
@@ -15,19 +15,19 @@ const say=t=>{$("durum").textContent=t;};
 const byId=id=>tracks.find(t=>t.id===id);
 
 // ---------- Ses işleyicisi ----------
-let worker=null,seq=0,pending=null;
+let worker=null,seq=0,pending=null,stopped=false;
 function startWorker(){worker=new Worker("isleyici.js?v=1");
  worker.onmessage=({data:d})=>{const p=pending;if(!p||d.id!==p.id)return;
   if(d.type==="progress"){if(d.text)p.text=d.text;say(p.text);$("ilerleme").value=p.from+(p.to-p.from)*d.value/100;return;}
   pending=null;d.type==="done"?p.resolve(d.result):p.reject(Error(d.message));};
  worker.onerror=e=>{const p=pending;pending=null;worker.terminate();worker=null;p?.reject(Error("Ses işleyicisi durdu. Yeniden dene."+(e.message?" ("+e.message+")":"")));};}
-function call(op,data,from=0,to=100){if(!worker)startWorker();return new Promise((resolve,reject)=>{const id=++seq;pending={id,resolve,reject,from,to,text:"Hazırlanıyor…"};
+function call(op,data,from=0,to=100){if(stopped)return Promise.reject(new Cancelled());if(!worker)startWorker();return new Promise((resolve,reject)=>{const id=++seq;pending={id,resolve,reject,from,to,text:"Hazırlanıyor…"};
  const move=[data.pcm,data.source].filter(Boolean).map(x=>x.buffer);worker.postMessage({id,op,...data},[...new Set(move)]);});}
 class Cancelled extends Error{}
-async function work(text,fn){if(busy)return;busy=true;say(text);$("ilerleme").value=0;$("ilerleme").hidden=$("iptal").hidden=false;refresh();
+async function work(text,fn){if(busy)return;busy=true;stopped=false;say(text);$("ilerleme").value=0;$("ilerleme").hidden=$("iptal").hidden=false;refresh();
  try{return await fn();}catch(e){say(e instanceof Cancelled?"İptal edildi":e.message);}
  finally{busy=false;$("ilerleme").hidden=$("iptal").hidden=true;refresh();}}
-$("iptal").onclick=()=>{const p=pending;pending=null;worker?.terminate();worker=null;p?.reject(new Cancelled());};
+const cancel=()=>{if(!busy)return;stopped=true;const p=pending;pending=null;worker?.terminate();worker=null;p?.reject(new Cancelled());};$("iptal").onclick=cancel;
 
 // ---------- Kayıtlar ----------
 function wavBlob(pcm){const h=new DataView(new ArrayBuffer(44)),t=(a,s)=>{for(let i=0;i<4;i++)h.setUint8(a+i,s.charCodeAt(i));},n=pcm.byteLength;
@@ -38,19 +38,21 @@ const urls=new WeakMap(),urlOf=b=>{let u=urls.get(b);if(!u)urls.set(b,u=URL.crea
 const DB=new Promise(res=>{try{const r=indexedDB.open("makam-studio-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("kayitlar",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});
 async function store(mode,fn){const db=await DB;if(!db)throw Error("Tarayıcı deposu kapalı");return new Promise((res,rej)=>{const t=db.transaction("kayitlar",mode),q=fn(t.objectStore("kayitlar"));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error||Error("Depo hatası"));});}
 async function add(t){t.id=crypto.randomUUID();t.time=Date.now();tracks.push(t);select(t);
- try{await store("readwrite",s=>s.put(t));navigator.storage?.persist?.();return true;}catch{return false;}}
+ try{await store("readwrite",s=>s.put(t));navigator.storage?.persist?.();return true;}catch{t.unsaved=true;refresh();return false;}}
 const base=t=>t&&t.kind==="Temizlenmiş"&&byId(t.parent)||t;
+const sourceName=t=>!t||t.kind==="Orijinal"?"Orijinal":"Kaynak";
 const result=t=>!t?null:t.kind==="Temizlenmiş"&&byId(t.parent)?t:tracks.filter(x=>x.parent===t.id&&x.kind==="Temizlenmiş").at(-1)||null;
 function select(t){selected=t;refresh();}
-async function openFiles(files,after){files=[...files];if(!files.length)return;let last;
+async function openFiles(files,after){files=[...files];if(!files.length)return;let last,lost=0;
  await work("Kayıt açılıyor…",async()=>{for(const [i,f] of files.entries()){const r=await call("open",{file:f},100*i/files.length,100*(i+1)/files.length);
-  const kept=await add(last={name:f.name.replace(/\.[^.]+$/,""),kind:"Orijinal",seconds:r.info.seconds,info:r.info,blob:wavBlob(r.pcm)});say(kept?"Hazır":"Açıldı, ama tarayıcıda saklanamadı.");}});
+  const kept=await add(last={name:f.name.replace(/\.[^.]+$/,""),kind:"Orijinal",seconds:r.info.seconds,info:r.info,blob:wavBlob(r.pcm)});if(!kept)lost++;}say(lost?"Açıldı, ama tarayıcıda saklanamadı. Sayfayı kapatmadan dışa aktar.":"Hazır");});
  if(last)go(after||(page==="indir"?"kayitlar":page));}
 $("dosya").onchange=e=>{openFiles(e.target.files);e.target.value="";};
 $("ac").onclick=$("ac2").onclick=$("bos").onclick=()=>{if(!busy)$("dosya").click();};
 $("sil").onclick=async()=>{const t=selected;if(!t||busy)return;const kids=tracks.filter(x=>x.parent===t.id&&x.kind==="Temizlenmiş").length;
  if(!confirm("“"+t.name+"” bu tarayıcıdan silinsin mi?"+(kids?" Temizlenmiş sürümleri kalır.":"")))return;
- player.unload();tracks=tracks.filter(x=>x!==t);selected=tracks.at(-1)||null;try{await store("readwrite",s=>s.delete(t.id));}catch{}say("Silindi");refresh();};
+ if(await DB)try{await store("readwrite",s=>s.delete(t.id));}catch{say("Silinemedi. Yeniden dene.");return;}
+ player.unload();tracks=tracks.filter(x=>x!==t);if(selected===t)selected=tracks.at(-1)||null;say("Silindi");refresh();};
 
 // ---------- Çalar ----------
 const player={els:[new Audio(),new Audio()],i:0,blob:null,gain:1,loop:false,ticket:0,
@@ -105,17 +107,18 @@ async function hear(k){current=srcReady(k)?k:"a";const a=base(selected),b=result
  if(current==="c"){const d=b.diff;return player.load($("guclu").checked?await boosted(d):d);}
  const t=current==="a"?a:b;let gain=1;if(b&&$("esit").checked)gain=Math.pow(10,(Math.min(b.stats.rmsA,b.stats.rmsB)-(current==="a"?b.stats.rmsA:b.stats.rmsB))/20);
  return player.load(t.blob,gain);}
-function refreshSource(){for(const b of all(".abc button")){b.setAttribute("aria-pressed",b.dataset.src===current);b.disabled=!srcReady(b.dataset.src);}for(const w of all(".waves .wave"))w.classList.toggle("on",w.dataset.src===current);}
+function refreshSource(){for(const b of all(".abc button")){b.setAttribute("aria-pressed",b.dataset.src===current);b.disabled=!srcReady(b.dataset.src);}for(const w of all(".waves .wave"))w.classList.toggle("on",w.dataset.src===current);
+ const t=page!=="temizle"?selected:current==="a"?base(selected):result(selected);$("caDurum").textContent=!t?"":page==="temizle"&&current==="c"?"Fark":t.method||t.kind;}
 for(const b of all(".abc button"))b.onclick=()=>hear(b.dataset.src);
 $("esit").onchange=$("guclu").onchange=()=>hear(current);
 
 // ---------- Yöntemler ----------
-const inputs=all("[data-o]");
+const inputs=all("[data-o]");let edited=false;
 function showOptions(){const o=method.o?{...method.o,...REST}:custom;for(const i of inputs){const v=o[i.dataset.o];if(i.type==="checkbox")i.checked=!!v;else i.value=i.dataset.o==="engine"&&v==="gentle"?"classic":v;outputOf(i);}for(const x of all("[data-music]"))x.hidden=o.engine!=="music";
- $("yontemler").replaceChildren(...METHODS.map(m=>{const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");n.textContent=m.name;s.textContent=m.note;b.append(n,s);b.setAttribute("role","option");b.setAttribute("aria-selected",m===method);b.onclick=()=>{if(m.key==="ozel"){custom=readOptions();fine(true);}method=m;showOptions();};return b;}));}
+ $("yontemler").replaceChildren(...METHODS.map(m=>{const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");n.textContent=m.name;s.textContent=m.note;b.append(n,s);b.setAttribute("role","option");b.setAttribute("aria-selected",m===method);b.onclick=()=>{if(m.key==="ozel"){if(!edited)custom=readOptions();fine(true);}method=m;showOptions();};return b;}));}
 const outputOf=i=>{const o=i.parentElement.querySelector("output");if(o)o.textContent=i.dataset.unit?i.value.replace("-","−")+i.dataset.unit:"%"+i.value;};
 const readOptions=()=>Object.fromEntries(inputs.map(i=>[i.dataset.o,i.type==="checkbox"?i.checked:["engine","profil"].includes(i.dataset.o)?i.value:+i.value]));
-for(const i of inputs)i.oninput=()=>{custom=readOptions();method=METHODS.at(-1);outputOf(i);if(i.tagName==="SELECT"||i.type==="checkbox")showOptions();else for(const b of $("yontemler").children)b.setAttribute("aria-selected",b===$("yontemler").lastChild);};
+for(const i of inputs)i.oninput=()=>{custom=readOptions();edited=true;method=METHODS.at(-1);outputOf(i);if(i.tagName==="SELECT"||i.type==="checkbox")showOptions();else for(const b of $("yontemler").children)b.setAttribute("aria-selected",b===$("yontemler").lastChild);};
 function fine(on){$("ince").hidden=!on;$("yontemler").hidden=on;$("mInce").setAttribute("aria-pressed",on);$("mYontem").setAttribute("aria-pressed",!on);}
 $("mYontem").onclick=()=>fine(false);$("mInce").onclick=()=>fine(true);
 function job(m){const o=m.o?{...m.o,...REST}:{...custom};o.adaptive=o.profil==="degisken";return o;}
@@ -131,13 +134,14 @@ let trialAudio=new Audio(),trialUrls=[];
 $("dene").onclick=()=>{const t=base(selected);if(!t||busy)return;player.el.pause();const k=$("deneKonum");k.max=Math.max(0,t.seconds-3);k.value=player.el.currentTime||0;k.oninput=()=>{$("deneYer").textContent=time(k.value);};k.oninput();
  $("deneYontem").replaceChildren(...METHODS.map(m=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.value=m.key;i.checked=m===method||m.key==="hafif";l.append(i,m.name);return l;}));$("deneSonuc").replaceChildren();$("dDene").showModal();};
 $("deneBtn").onclick=async()=>{const t=base(selected),from=Math.round($("deneKonum").value*RATE),picks=METHODS.filter(m=>$("deneYontem").querySelector("[value="+m.key+"]").checked);if(!picks.length)return;
- clearTrial();const b=$("deneBtn");b.disabled=true;b.textContent="Hazırlanıyor…";let ok=false;
- await work("Deneme hazırlanıyor…",async()=>{const cut=()=>pcmOf(t.blob,from,from+3*RATE);addTrial("Orijinal",wavBlob(await cut()));
+ clearTrial();const b=$("deneBtn");b.disabled=true;b.textContent="Hazırlanıyor…";$("deneIptal").hidden=false;let ok=false;
+ await work("Deneme hazırlanıyor…",async()=>{const cut=()=>pcmOf(t.blob,from,from+3*RATE);addTrial(sourceName(t),wavBlob(await cut()));
   for(const [i,m] of picks.entries()){const o=job(m),source=o.engine==="music"?await pcmOf(t.blob):new Int16Array(2);const r=await call("clean",{pcm:await cut(),options:o,source,quiet:quietOf(t,o)},100*i/picks.length,100*(i+1)/picks.length);addTrial(m.name,wavBlob(r.pcm));}ok=true;say("Deneme hazır");});
- if(!ok)$("deneSonuc").append($("durum").textContent);b.disabled=false;b.textContent="Dene";};
+ if(!ok)$("deneSonuc").append($("durum").textContent);b.disabled=false;b.textContent="Dene";$("deneIptal").hidden=true;};
+$("deneIptal").onclick=cancel;
 function addTrial(name,blob){const b=document.createElement("button"),u=URL.createObjectURL(blob);trialUrls.push(u);b.className="btn";b.textContent="▶ "+name;b.onclick=()=>{for(const x of $("deneSonuc").children)x.setAttribute("aria-pressed",x===b);trialAudio.src=u;trialAudio.volume=$("ses").value/100;trialAudio.play();};$("deneSonuc").append(b);}
 function clearTrial(){trialAudio.pause();for(const u of trialUrls)URL.revokeObjectURL(u);trialUrls=[];$("deneSonuc").replaceChildren();}
-$("dDene").onclose=clearTrial;
+$("dDene").onclose=()=>{cancel();clearTrial();};
 
 // ---------- Tayf ve ölçüm ----------
 $("ayrinti").onclick=()=>work("Tayf hazırlanıyor…",async()=>{const a=base(selected),b=result(selected),len=Math.min(12,a.seconds),from=Math.max(0,Math.min(a.seconds-len,(player.el.currentTime||0)-len/2));
@@ -149,7 +153,7 @@ $("ayrinti").onclick=()=>work("Tayf hazırlanıyor…",async()=>{const a=base(se
 
 // ---------- Dışa aktar ----------
 const fileName=t=>(t.name+(t.method?" - "+t.method:"")).replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").slice(0,120).trim();
-const exportTrack=()=>page==="temizle"&&current==="b"&&result(selected)||page==="temizle"&&current==="a"&&base(selected)||selected;
+const exportTrack=()=>page==="temizle"&&current==="c"&&result(selected)?{name:result(selected).name,method:result(selected).method+" - Fark",blob:result(selected).diff}:page==="temizle"&&current==="b"&&result(selected)||page==="temizle"&&current==="a"&&base(selected)||selected;
 for(const b of all("[data-export]"))b.onclick=()=>{const t=exportTrack();if(!t||busy)return;$("dAktarAd").textContent=fileName(t);$("dAktar").returnValue="";$("dAktar").showModal();$("dAktar").onclose=()=>{if($("dAktar").returnValue==="ok")save(t,$("aktarBicim").value);};};
 async function save(t,ext){const name=fileName(t)+"."+ext,mime={wav:"audio/wav",flac:"audio/flac",mp3:"audio/mpeg"}[ext];let target=null;
  if(window.showSaveFilePicker)try{target=await showSaveFilePicker({suggestedName:name,types:[{description:ext.toUpperCase(),accept:{[mime]:["."+ext]}}]});}catch(e){if(e.name==="AbortError")return;}
@@ -162,14 +166,14 @@ function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html";r
  web.wanted=selected.id;web.id=null;web.playing=false;web.time=web.duration=0;say("Perde ve nota analizi yapılıyor…");tick();f.contentWindow.studioOpen(urlOf(selected.blob),selected.name,selected.id);}
 $("yenile").onclick=()=>openNota(true);
 addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
- if(k==="ready"){web.ready=true;if(onNota())openNota();}
+ if(k==="ready"){web.ready=true;refresh();if(onNota())openNota();}
  else if(k==="pick")$("ac").onclick();
  else if(k==="loaded"&&a[0]===web.wanted){web.id=a[0];web.wanted=null;web.duration=Math.min(600,byId(a[0])?.seconds||0);const w=f.contentWindow;w.studioTransport("volume",$("ses").value/100);w.studioTransport("speed",+$("hiz").value);w.studioTransport("repeat",player.loop?1:0);say(byId(a[0])?.seconds>600?"Analiz hazır. İlk 10 dakika incelendi.":"Analiz hazır");tick();}
  else if(k==="error"){web.wanted=null;say(a.join("|"));}
  else if(k==="player"&&a[0]===web.id){web.time=+a[1];web.duration=+a[2];web.playing=a[3]==="1";tick();}
- else if(k==="transpose"){const t=byId(a[0]),cent=+a[1];if(!t||busy||!Number.isFinite(cent)||Math.abs(cent)>3600)return;f.contentWindow.studioPause();let done;
-  await work("Transpoze ediliyor…",async()=>{const r=await call("transpose",{pcm:await pcmOf(t.blob),cent});const label=(cent>0?"+":"")+cent.toFixed(1).replace(".",",")+" cent";await add(done={name:t.name+" · "+label,kind:"Transpoze",parent:t.id,seconds:t.seconds,info:r.info,blob:wavBlob(r.pcm)});});
-  f.contentWindow.studioStatus(done?"Hazır. Yeni kayıt listeye eklendi.":$("durum").textContent);if(done){say("Transpoze hazır");if(onNota())openNota();}}});
+ else if(k==="transpose"){const t=byId(a[0]),cent=+a[1];if(!t||busy||!Number.isFinite(cent)||Math.abs(cent)>3600)return;f.contentWindow.studioPause();let done,kept;
+  await work("Transpoze ediliyor…",async()=>{const r=await call("transpose",{pcm:await pcmOf(t.blob),cent});const label=(cent>0?"+":"")+cent.toFixed(1).replace(".",",")+" cent";kept=await add(done={name:t.name+" · "+label,kind:"Transpoze",parent:t.id,seconds:t.seconds,info:r.info,blob:wavBlob(r.pcm)});});
+  f.contentWindow.studioStatus(done?(kept?"Hazır. Yeni kayıt listeye eklendi.":"Hazır, ama tarayıcıda saklanamadı. Dışa aktar."):$("durum").textContent);if(done){if(onNota())openNota();say(kept?"Transpoze hazır":"Transpoze hazır, ama tarayıcıda saklanamadı. Dışa aktar.");}}});
 
 // ---------- Bağlantıdan indirme (Makam Studio İndirici) ----------
 const HELPER="http://127.0.0.1:47821";let helper=null,downloading=null;
@@ -177,21 +181,30 @@ async function blocked(){for(const name of ["loopback-network","local-network-ac
 async function ask(path,body){let r;try{r=await fetch(HELPER+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}catch{setHelper(null);throw Error(await blocked()?"Tarayıcı bu siteye yerel ağ izni vermiyor. Adres çubuğunun solundaki simgeden izni aç, sonra yeniden dene.":"İndiriciye ulaşılamadı. Penceresi açık mı?");}
  const j=await r.json();if(!r.ok)throw Error(j.hata||"İndirici isteği kabul etmedi.");return j;}
 function setHelper(s){helper=s;$("baglan").hidden=!!s;$("klasor").textContent=s?s.klasor:"İndirici bağlanınca burada yazar";refresh();}
-async function connect(quiet){try{const s=await ask("/durum");setHelper(s);localStorage.setItem("makam.indirici","1");$("baglanDurum").textContent="";if(!s.hazir)showDownload("Eksik program var","yt-dlp ya da FFmpeg kurulu değil. Kurulum komutları GitHub sayfasında.");}catch(e){if(!quiet)$("baglanDurum").textContent=e.message;}}
+async function connect(quiet){try{const s=await ask("/durum");setHelper(s);localStorage.setItem("makam.indirici","1");$("baglanDurum").textContent="";if(!s.hazir)showDownload("Eksik program var","yt-dlp ya da FFmpeg kurulu değil. Kurulum komutları GitHub sayfasında.");const old=JSON.parse(sessionStorage.getItem("makam.is")||"null");if(old&&!downloading)follow({id:old.id,durum:"hazirlaniyor"},old.after);}catch(e){if(!quiet)$("baglanDurum").textContent=e.message;}}
 $("baglanBtn").onclick=()=>{$("baglanDurum").textContent="Bağlanıyor…";connect();};
 $("bicim").onchange=()=>refresh();
 $("yapistir").onclick=async()=>{try{$("url").value=(await navigator.clipboard.readText()).trim();}catch{$("url").focus();say("Yapıştırmak için Ctrl + V kullan.");}};
 $("klasorSec").onclick=async()=>{say("Klasörü açılan Windows penceresinden seç.");try{setHelper(await ask("/klasor",{}));say("Hazır");}catch(e){say(e.message);}};
+// Klasör, indiricinin kendi penceresinden de değişebilir.
+async function checkFolder(){if(page!=="indir"||!helper||downloading||document.hidden)return;try{const s=await ask("/durum");if(helper&&(s.klasor!==helper.klasor||s.hazir!==helper.hazir))setHelper(s);}catch{}}
+setInterval(checkFolder,2000);addEventListener("focus",checkFolder);
 $("klasorAc").onclick=()=>ask("/klasor-ac",{}).catch(e=>say(e.message));
 $("indirIptal").onclick=()=>ask("/iptal",{}).catch(e=>say(e.message));
 function showDownload(title,detail="",file="",pct=null){$("indirDurum").hidden=false;$("iDurum").textContent=title;$("iAyrinti").textContent=detail;$("iDosya").textContent=file;$("iYuzde").hidden=pct===null;if(pct!==null)$("iYuzde").value=pct;}
 $("indirForm").onsubmit=async e=>{e.preventDefault();if(downloading||!helper)return;const link=$("url").value.trim(),after=$("bitince").value;if(!/^https?:\/\/\S+$/i.test(link)){showDownload("Bağlantıyı kontrol et");$("url").focus();return;}
- let j;try{downloading="…";refresh();showDownload("Bağlantı hazırlanıyor…","","",0);j=await ask("/indir",{url:link,bicim:+$("bicim").value,cozunurluk:+$("cozunurluk").value});downloading=j.id;
-  while(j.durum==="hazirlaniyor"||j.durum==="indiriliyor"){await new Promise(r=>setTimeout(r,500));j=await ask("/is/"+j.id);if(j.durum==="indiriliyor")showDownload("İndiriliyor · %"+Math.round(j.yuzde),[j.hiz,j.kalan&&"Kalan "+j.kalan].filter(Boolean).join(" · "),"",j.yuzde);}
+ downloading="…";refresh();showDownload("Bağlantı hazırlanıyor…","","",0);let j;
+ try{const s=await ask("/durum");if(s.klasor!==helper?.klasor){setHelper(s);throw Error("Klasör değişmiş. Yeni klasöre bakıp yeniden İndir'e bas.");}
+  j=await ask("/indir",{url:link,bicim:+$("bicim").value,cozunurluk:+$("cozunurluk").value});
+ }catch(x){downloading=null;refresh();showDownload("İndirme başlamadı",x.message);return;}
+ sessionStorage.setItem("makam.is",JSON.stringify({id:j.id,after}));follow(j,after);};
+// İndirmeyi izler; sayfa yenilenirse kaldığı yerden sürdürür.
+async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlantı hazırlanıyor…","","",0);
+ try{for(let first=true;first||j.durum==="hazirlaniyor"||j.durum==="indiriliyor";first=false){j=await ask("/is/"+j.id);if(j.durum==="indiriliyor")showDownload("İndiriliyor · %"+Math.round(j.yuzde),[j.hiz,j.kalan&&"Kalan "+j.kalan].filter(Boolean).join(" · "),"",j.yuzde);if(j.durum==="hazirlaniyor"||j.durum==="indiriliyor")await new Promise(r=>setTimeout(r,500));}
   if(j.durum==="iptal")showDownload("İptal edildi");else if(j.durum==="hata")showDownload("İndirilemedi",j.mesaj);
   else showDownload("İndirildi",j.mb.toLocaleString("tr-TR")+" MB",j.yol);
- }catch(x){showDownload("İndirilemedi",x.message);j=null;}finally{downloading=null;refresh();}
- if(j?.durum==="bitti")try{const r=await fetch(HELPER+"/dosya/"+j.id);if(!r.ok)throw 0;await openFiles([new File([await r.blob()],j.dosya)],after);}catch{say("Dosya klasöre indi, ama burada açılamadı.");}};
+ }catch(x){showDownload("İndirme izlenemiyor",x.message);j=null;}finally{downloading=null;sessionStorage.removeItem("makam.is");refresh();}
+ if(j?.durum==="bitti")try{const r=await fetch(HELPER+"/dosya/"+j.id);if(!r.ok)throw 0;const f=new File([await r.blob()],j.dosya);while(busy)await new Promise(r=>setTimeout(r,300));await openFiles([f],after);}catch{say("Dosya klasöre indi, ama burada açılamadı.");}}
 
 // ---------- Sayfalar ----------
 function go(p){if(onNota()&&p!=="nota"&&web.ready){$("notaCerceve").contentWindow.studioPause();web.playing=false;}if(p==="nota")player.el.pause();page=p;document.body.dataset.page=p;for(const s of all("main>section"))s.hidden=s.id!=="p-"+p;document.querySelector("main").scrollTop=0;
@@ -201,24 +214,24 @@ let shown="";
 function refresh(){
  for(const b of all("nav [data-go]"))b.toggleAttribute("aria-current",b.dataset.go===page);
  $("sayi").textContent=tracks.length?tracks.length+" kayıt":"Henüz kayıt yok";
- for(const id of ["liste","listeMobil"])$(id).replaceChildren(...tracks.map(t=>{const li=document.createElement("li"),b=document.createElement("button");b.innerHTML='<svg><use href="#i-music"/></svg><b></b><span></span>';b.querySelector("svg").setAttribute("class",t.kind==="Orijinal"?"blue":t.kind==="Transpoze"?"amber":"acc");b.children[1].textContent=t.name;b.children[2].textContent=(t.method||t.kind)+" · "+time(t.seconds);b.title=t.name;if(t===selected)b.setAttribute("aria-current","true");b.disabled=busy;b.onclick=()=>{select(t);if(page==="indir")go("kayitlar");};li.append(b);return li;}));
+ for(const id of ["liste","listeMobil"])$(id).replaceChildren(...tracks.map(t=>{const li=document.createElement("li"),b=document.createElement("button");b.innerHTML='<svg><use href="#i-music"/></svg><b></b><span></span>';b.querySelector("svg").setAttribute("class",t.kind==="Orijinal"?"blue":t.kind==="Transpoze"?"amber":"acc");b.children[1].textContent=t.name;b.children[2].textContent=(t.unsaved?"Saklanamadı · ":"")+(t.method||t.kind)+" · "+time(t.seconds);b.title=t.name;if(t===selected)b.setAttribute("aria-current","true");b.disabled=busy;b.onclick=()=>{select(t);if(page==="indir")go("kayitlar");};li.append(b);return li;}));
  const a=base(selected),b=result(selected);$("bos").hidden=!!selected;$("kDolu").hidden=!selected;
  $("kBaslik").textContent=selected?selected.name:"Kayıtlar";$("kMeta").textContent=selected?(selected.method||selected.kind)+" · "+time(selected.seconds)+" · "+dB(selected.info.rms):"Kayıtların cihazından çıkmaz.";
- $("tBaslik").textContent=a?a.name:"Temizle";$("aBilgi").textContent=a?time(a.seconds)+" · "+dB(a.info.rms):"Kayıt seçilmedi";$("bBilgi").textContent=b?b.method+" · "+dB(b.stats.rmsB):"Henüz temizlenmedi";$("cBilgi").textContent=b?"Çıkarılan ses · "+dB(b.stats.rmsD):"";
+ $("tBaslik").textContent=a?a.name:"Temizle";for(const x of all("[data-source]"))x.textContent=sourceName(a);$("aBilgi").textContent=a?(a.kind==="Orijinal"?"":(a.method||a.kind)+" · ")+time(a.seconds)+" · "+dB(a.info.rms):"Kayıt seçilmedi";$("bBilgi").textContent=b?b.method+" · "+dB(b.stats.rmsB):"Henüz temizlenmedi";$("cBilgi").textContent=b?"Çıkarılan ses · "+dB(b.stats.rmsD):"";
  for(const id of ["temizleBtn","dene","oneri","ayrinti"])$(id).disabled=busy||!a;for(const x of all("[data-export]"))x.disabled=busy||!selected;$("yenile").disabled=!selected||!web.ready;$("sil").disabled=busy;
  const dl=!!downloading||busy;$("indirBtn").disabled=!helper||dl;$("klasorSec").disabled=!helper||dl;$("cozunurluk").disabled=+$("bicim").value<2;$("klasorAc").hidden=!helper;$("indirIptal").hidden=!downloading;
- $("caBaslik").textContent=selected?selected.name:"Kayıt seçilmedi";$("caDurum").textContent=selected?(selected.method||selected.kind):"";
+ $("caBaslik").textContent=selected?selected.name:"Kayıt seçilmedi";
  const key=page+"|"+(selected?.id||"")+"|"+(b?.id||"");
  if(key!==shown){shown=key;if(page==="nota")openNota();else if(page==="temizle")hear(selected?.kind==="Temizlenmiş"?"b":"a");else if(selected)player.load(selected.blob);else player.unload();}
  refreshSource();tick();}
 
 // ---------- Kısayollar ve sürükle bırak ----------
-$("yardim").onclick=()=>$("dYardim").showModal();for(const b of all("[data-close]"))b.onclick=()=>b.closest("dialog").close();
+$("yardim").onclick=$("yardim2").onclick=()=>$("dYardim").showModal();for(const b of all("[data-close]"))b.onclick=()=>b.closest("dialog").close();
 addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;if(e.ctrlKey&&e.key.toLowerCase()==="o"){e.preventDefault();$("ac").onclick();return;}if(e.ctrlKey&&e.key.toLowerCase()==="l"){e.preventDefault();go("indir");$("url").focus();return;}
  if(e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key===" "){if(e.target.tagName==="BUTTON")return;e.preventDefault();transport("toggle");}else if(e.key==="ArrowLeft")transport("back");else if(e.key==="ArrowRight")transport("forward");});
 addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dragging");}});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dragging");});
 addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");if(!busy)openFiles(e.dataTransfer.files);});
 addEventListener("beforeunload",e=>{if(busy)e.preventDefault();});
-showOptions();refresh();
+showOptions();refresh();if(sessionStorage.getItem("makam.is"))go("indir");
 store("readonly",s=>s.getAll()).then(r=>{const old=r.sort((a,b)=>a.time-b.time);tracks=[...old,...tracks];selected=selected||tracks.at(-1)||null;refresh();}).catch(()=>say("Bu tarayıcıda kayıtlar saklanamıyor; sayfayı kapatmadan dışa aktar."));

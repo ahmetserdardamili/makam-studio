@@ -54,11 +54,11 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
    winget install --id DenoLand.Deno -e
    ```
 
-3. `MakamStudio_v2_6.exe` dosyasını başlat.
+3. `Makam Studio.exe` dosyasını başlat.
 
 Windows x64, .NET Framework 4.8 ve WebView2 Runtime gerekir (Windows 11'de hazır gelir). Uygulama imzalı olmadığı için Windows ilk açılışta uyarı gösterebilir.
 
-Ayrıntılı kullanım: [MakamStudio_v2_KULLANIM.txt](MakamStudio_v2_KULLANIM.txt)
+Ayrıntılı kullanım: [MakamStudio_KULLANIM.txt](MakamStudio_KULLANIM.txt)
 
 ## Yapay zekâ modelleri (isteğe bağlı)
 
@@ -78,7 +78,7 @@ Kurulumdan sonra **İnce ayar › Modelleri tara** düğmesine bas. Kurulum beti
 ## Kaynaktan derleme
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build_makam_v2.ps1
+powershell -ExecutionPolicy Bypass -File .\build_makam.ps1
 ```
 
 İndirici için `build_indirici.ps1`, web sürümünün nota sayfası için `python nota_hazirla.py` çalıştırılır. Web sürümü `docs` klasöründedir ve derleme istemez. Android uygulaması aynı sayfaları kullanır; `android` klasöründe `gradlew assembleRelease` ile derlenir (JDK 17, Android SDK 34, Python 3.11).

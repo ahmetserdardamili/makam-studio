@@ -1,6 +1,6 @@
 ﻿MAKAM STUDIO 2 — Yerel masaüstü sürümü
 
-Başlatmak için MakamStudio_v2_6.exe dosyasına çift tıkla.
+Başlatmak için Makam Studio.exe dosyasına çift tıkla.
 
 HIZLI KULLANIM
 1. Dosya aç: Bir ses veya video dosyası seç; boş kayıt alanına da sürükleyebilirsin.
@@ -38,7 +38,7 @@ NOTLAR
 - İndirme testi yerel bir sentetik MP4 bağlantısı ile gerçekleştirildi;
   dış platformların tümü ayrı ayrı test edilmedi.
 
-DERLEME: build_makam_v2.ps1
+DERLEME: build_makam.ps1
 Kaynak: KomaStudioNext (arayüz, analiz, logo); KomaStudioNext\Engine (ses motoru kaynakları).
 Tasarım referansları: Audacity (transport ve işaretleyiciler), Ocenaudio
 (dalga formu ve kısa ön dinleme), Sonic Visualiser (perde katmanları),

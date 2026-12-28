@@ -53,6 +53,13 @@ namespace SesStudio {
      string live="";WaitFor(()=>{var q=f.web.CoreWebView2.ExecuteScriptAsync("document.getElementById('buyuk').className+'|'+document.getElementById('bAd').textContent+'|'+document.getElementById('bHz').textContent");WaitTask(q,5000,"live text");live=q.Result;return live.StartsWith("\"buyuk|")&&live.Contains("440,0 Hz");},15000,"live note");
      Screenshot(f,Path.Combine(dir,"14_canli.png"),true);
      f.ViewPage(2);js=f.web.CoreWebView2.ExecuteScriptAsync("testStream.getTracks()[0].readyState+'|'+document.body.dataset.studioView");WaitTask(js,5000,"live stop");if(!js.Result.Contains("ended")||js.Result.Contains("canli"))throw new IOException("Microphone left open: "+js.Result);
+     // Metronome: all drums must sound, and leaving the page must stop it.
+     WaitTask(f.OpenMetronome(),30000,"metronome page");string M="document.getElementById('studioMetro').contentWindow";
+     WaitFor(()=>{var q=f.web.CoreWebView2.ExecuteScriptAsync("!!("+M+".metroDegistir)");WaitTask(q,5000,"metronome ready");return q.Result=="true";},15000,"metronome ready");
+     js=f.web.CoreWebView2.ExecuteScriptAsync("window.testHits=0;(()=>{const p="+M+".AudioBufferSourceNode.prototype,s=p.start;p.start=function(...a){testHits++;return s.apply(this,a)};})();"+M+".document.getElementById('on').click();"+M+".metroDegistir();");WaitTask(js,5000,"metronome start");
+     WaitFor(()=>{var q=f.web.CoreWebView2.ExecuteScriptAsync("testHits");WaitTask(q,5000,"metronome hits");int n;return int.TryParse(q.Result,out n)&&n>=3;},15000,"metronome sound");
+     if(f.activePage!=5||f.analyzeBtn.Visible)throw new IOException("Metronome page missing");Screenshot(f,Path.Combine(dir,"15_metronom.png"),true);
+     f.ViewPage(2);js=f.web.CoreWebView2.ExecuteScriptAsync(M+".document.getElementById('cal').textContent+getComputedStyle(document.getElementById('studioMetro')).display");WaitTask(js,5000,"metronome stop");if(!js.Result.Contains("Başlat")||!js.Result.Contains("none"))throw new IOException("Metronome left running: "+js.Result);
      f.ClientSize=new Size(1100,700);Application.DoEvents();f.ViewPage(2);Screenshot(f,Path.Combine(dir,"09_restorasyon_dar.png"));
      f.ViewPage(1);Screenshot(f,Path.Combine(dir,"10_indirme_dar.png"));
      File.WriteAllText(report,"PASS: empty/full library, default MP3/direct analysis, shared PCM assets, FFmpeg restore=>analysis, automatic FLAC archive and failure detection, seek/speed/play/stop bridge, note/transpose/settings views, two viewport sizes, preview selection/player windows.");

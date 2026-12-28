@@ -29,15 +29,15 @@ namespace SesStudio {
    KeyPreview=true;DoubleBuffered=true;
    var root=Table(1,3,Bg);FlexRow(root);AbsRow(root,66);AbsRow(root,28);Controls.Add(root);
    var main=Table(2,1,Bg);AbsCol(main,224);FlexCol(main);root.Controls.Add(main,0,0);
-   Color back0=UiInk.Side;var side=Table(1,12,back0);side.Padding=new Padding(8,10,8,4);AbsRow(side,46);AbsRow(side,42);for(int i=0;i<5;i++)AbsRow(side,38);AbsRow(side,16);AbsRow(side,24);FlexRow(side);AbsRow(side,34);AbsRow(side,34);main.Controls.Add(side,0,0);
+   Color back0=UiInk.Side;var side=Table(1,13,back0);side.Padding=new Padding(8,10,8,4);AbsRow(side,46);AbsRow(side,42);for(int i=0;i<6;i++)AbsRow(side,38);AbsRow(side,16);AbsRow(side,24);FlexRow(side);AbsRow(side,34);AbsRow(side,34);main.Controls.Add(side,0,0);
    var brand=Table(2,1,back0);AbsCol(brand,42);FlexCol(brand);brand.Controls.Add(new BrandMarkControl{BackColor=back0,Dock=DockStyle.Fill,Margin=new Padding(0)},0,0);var name=Heading("Makam Studio",14);name.Margin=new Padding(2);brand.Controls.Add(name,1,0);side.Controls.Add(brand,0,0);
    Style(globalOpen,"Dosya aç",false);ModernIcon(globalOpen,"plus");globalOpen.Margin=new Padding(4,2,4,5);side.Controls.Add(globalOpen,0,1);
-   Nav(homeTab,"Kayıtlar","library");Nav((StudioButton)tabD,"İndir","download");Nav((StudioButton)tabR,"Temizle","wave");Nav((StudioButton)tabK,"Perde ve nota","music");Nav((StudioButton)tabC,"Canlı dinle","mic");side.Controls.Add(tabC,0,6);side.Controls.Add(homeTab,0,2);side.Controls.Add(tabD,0,3);side.Controls.Add(tabR,0,4);side.Controls.Add(tabK,0,5);
-   SetLabel(sessionCount,"Oturum",Muted,9);sessionCount.Margin=new Padding(12,0,2,0);side.Controls.Add(sessionCount,0,8);
+   Nav(homeTab,"Kayıtlar","library");Nav((StudioButton)tabD,"İndir","download");Nav((StudioButton)tabR,"Temizle","wave");Nav((StudioButton)tabK,"Perde ve nota","music");Nav((StudioButton)tabC,"Canlı dinle","mic");Nav((StudioButton)tabM,"Metronom","metro");side.Controls.Add(tabC,0,6);side.Controls.Add(tabM,0,7);side.Controls.Add(homeTab,0,2);side.Controls.Add(tabD,0,3);side.Controls.Add(tabR,0,4);side.Controls.Add(tabK,0,5);
+   SetLabel(sessionCount,"Oturum",Muted,9);sessionCount.Margin=new Padding(12,0,2,0);side.Controls.Add(sessionCount,0,9);
    var listHost=new Panel{Dock=DockStyle.Fill,BackColor=back0,Margin=new Padding(0,2,0,4)};
    sessionList.Dock=DockStyle.Fill;sessionList.BackColor=back0;sessionList.ForeColor=Ink;sessionList.BorderStyle=BorderStyle.None;sessionList.IntegralHeight=false;sessionList.DrawMode=DrawMode.OwnerDrawFixed;sessionList.ItemHeight=48;sessionList.Font=new Font("Segoe UI",9.5f);sessionList.DrawItem+=DrawSession;listHost.Controls.Add(sessionList);
-   sessionEmpty.Text="Henüz kayıt yok";sessionEmpty.ForeColor=UiInk.Disabled;sessionEmpty.Font=new Font("Segoe UI",9);sessionEmpty.Dock=DockStyle.Fill;sessionEmpty.Padding=new Padding(12,4,0,0);sessionEmpty.TextAlign=ContentAlignment.TopLeft;listHost.Controls.Add(sessionEmpty);side.Controls.Add(listHost,0,9);
-   var results=new StudioButton();Nav(results,"Sonuç klasörü","folder");results.Font=new Font("Segoe UI",9.5f);uiTips.SetToolTip(results,"Temizlenen ve transpoze edilen her sonuç burada saklanır");side.Controls.Add(results,0,10);Nav(helpButton,"Kısayollar","info");helpButton.Font=new Font("Segoe UI",9.5f);side.Controls.Add(helpButton,0,11);
+   sessionEmpty.Text="Henüz kayıt yok";sessionEmpty.ForeColor=UiInk.Disabled;sessionEmpty.Font=new Font("Segoe UI",9);sessionEmpty.Dock=DockStyle.Fill;sessionEmpty.Padding=new Padding(12,4,0,0);sessionEmpty.TextAlign=ContentAlignment.TopLeft;listHost.Controls.Add(sessionEmpty);side.Controls.Add(listHost,0,10);
+   var results=new StudioButton();Nav(results,"Sonuç klasörü","folder");results.Font=new Font("Segoe UI",9.5f);uiTips.SetToolTip(results,"Temizlenen ve transpoze edilen her sonuç burada saklanır");side.Controls.Add(results,0,11);Nav(helpButton,"Kısayollar","info");helpButton.Font=new Font("Segoe UI",9.5f);side.Controls.Add(helpButton,0,12);
    results.Click+=(s,e)=>{try{Directory.CreateDirectory(ArchiveFolder());System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{FileName=ArchiveFolder(),UseShellExecute=true});}catch(Exception ex){info.Text=ex.Message;}};
    scopeBody.Dock=DockStyle.Fill;scopeBody.Margin=new Padding(16,10,16,12);main.Controls.Add(scopeBody,1,0);
    foreach(var page in new[]{restoration,downloadPage,komaPage,homePage}){page.BackColor=Bg;page.Dock=DockStyle.Fill;page.Visible=false;scopeBody.Controls.Add(page);}
@@ -52,6 +52,7 @@ namespace SesStudio {
    tabD.Click+=(s,e)=>{if(!busy&&!analysisLoading)ViewPage(1);};
    tabK.Click+=async(s,e)=>{if(!busy&&!analysisLoading)await OpenKoma(true);};
    tabC.Click+=async(s,e)=>await OpenLive();
+   tabM.Click+=async(s,e)=>await OpenMetronome();
    cancel.Click+=(s,e)=>{if(analysisLoading){CancelAnalysis();return;}cancelled=true;try{if(process!=null&&!process.HasExited)process.Kill();}catch{}};
    sessionList.SelectedIndexChanged+=async(s,e)=>{if(!selectionSync&&!busy&&!analysisLoading&&sessionList.SelectedItem is SessionTrack){var t=(SessionTrack)sessionList.SelectedItem;SelectSession(t);if(activePage==3){if(currentAnalysis!=t)await AnalyzeSelected();}else{await ActivateNative(t);if(activePage==1)ViewPage(0);RefreshUI();}}};
    helpButton.Click+=(s,e)=>ShowHelp();
@@ -157,17 +158,17 @@ namespace SesStudio {
    ViewPage(0);
   }
   internal void ViewPage(int page){
-   if(activePage==3&&page!=3)PauseKoma();if((activePage==4)!=(page==4))SetLive(page==4);
+   if(activePage==3&&page!=3)PauseKoma();if((activePage==4)!=(page==4))SetLive(page==4);if((activePage==5)!=(page==5))SetMetronome(page==5);
    activePage=page;homePage.Visible=page==0;downloadPage.Visible=page==1;restoration.Visible=page==2;komaPage.Visible=page>=3;
-   komaTitle.Text=page==4?"Canlı dinle":"Perde ve nota";analyzeBtn.Visible=restoreAsset.Visible=exportAsset.Visible=page!=4;
+   komaTitle.Text=page==5?"Metronom":page==4?"Canlı dinle":"Perde ve nota";analyzeBtn.Visible=restoreAsset.Visible=exportAsset.Visible=page<4;
    (page==0?homePage:page==1?downloadPage:page==2?restoration:komaPage).BringToFront();
-   var buttons=new[]{homeTab,(StudioButton)tabD,(StudioButton)tabR,(StudioButton)tabK,(StudioButton)tabC};for(int i=0;i<buttons.Length;i++){buttons[i].ActiveNav=i==page;buttons[i].Invalidate();}
-   if(page==4)RefreshKoma();else RefreshShell();
+   var buttons=new[]{homeTab,(StudioButton)tabD,(StudioButton)tabR,(StudioButton)tabK,(StudioButton)tabC,(StudioButton)tabM};for(int i=0;i<buttons.Length;i++){buttons[i].ActiveNav=i==page;buttons[i].Invalidate();}
+   if(page>=4)RefreshKoma();else RefreshShell();
   }
   void RefreshShell(){
    if(!shellBuilt)return;bool enabled=!busy&&!analysisLoading;progress.Visible=!enabled;cancel.Visible=!enabled;
    homeTab.Enabled=globalOpen.Enabled=libOpen.Enabled=libDownload.Enabled=sessionList.Enabled=enabled;
-   tabD.Enabled=tabR.Enabled=tabK.Enabled=tabC.Enabled=enabled;
+   tabD.Enabled=tabR.Enabled=tabK.Enabled=tabC.Enabled=tabM.Enabled=enabled;
    sessionCount.Text="Oturum"+(sessionTracks.Count>0?"  ·  "+sessionTracks.Count:"");
    sessionEmpty.Visible=sessionTracks.Count==0;sessionList.Visible=sessionTracks.Count>0;
    if(sessionEmpty.Visible)sessionEmpty.BringToFront();
@@ -190,6 +191,7 @@ namespace SesStudio {
    if(key==(Keys.Control|Keys.L)){if(!busy&&!analysisLoading){ViewPage(1);url.Focus();}return true;}
    Control focused=this.ActiveControl;while(focused is ContainerControl&&((ContainerControl)focused).ActiveControl!=null)focused=((ContainerControl)focused).ActiveControl;
    if(!(focused is TextBoxBase)&&!(focused is ComboBox)&&!(focused is StudioSlider)&&!(focused is ButtonBase)&&!(focused is ListBox)&&activePage!=3){
+    if(activePage==5){if(key==Keys.Space){ToggleMetronome();return true;}return base.ProcessCmdKey(ref m,key);}
     if(key==Keys.Space){Transport("toggle");return true;}if(key==Keys.Left){Transport("back");return true;}if(key==Keys.Right){Transport("forward");return true;}
    }return base.ProcessCmdKey(ref m,key);
   }

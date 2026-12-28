@@ -1,6 +1,6 @@
 ﻿MAKAM STUDIO 2 — Yerel masaüstü sürümü
 
-Başlatmak için MakamStudio_v2_4.exe dosyasına çift tıkla.
+Başlatmak için MakamStudio_v2_5.exe dosyasına çift tıkla.
 
 HIZLI KULLANIM
 1. Dosya aç: Bir ses veya video dosyası seç; boş kayıt alanına da sürükleyebilirsin.
@@ -17,10 +17,12 @@ HIZLI KULLANIM
    transpoze edildiğinde oturuma yeni bir kayıt eklenir.
 5. Canlı dinle: Dinlemeye başla'ya bas, çal ya da söyle. Perdenin adı büyük
    harflerle, altında kaç koma tiz ya da pes olduğu görünür.
-6. Oynatıcı: Her sayfada alt bölümde aynı konumda. Çalan kaydın adı ve
+6. Metronom: Kudüm, bendir ya da kaşık seç, usûlü ve tempoyu ayarla, Başlat'a bas.
+   Vur düğmesine birkaç kez basarak da tempo verebilirsin.
+7. Oynatıcı: Her sayfada alt bölümde aynı konumda. Çalan kaydın adı ve
    sürümü, oynatma/duraklatma, durdurma, 5 s ileri/geri, tekrar, hız,
    zaman çizelgesi ve ses seviyesi.
-7. Ctrl+O dosya açar; Ctrl+L bağlantı girişine götürür.
+8. Ctrl+O dosya açar; Ctrl+L bağlantı girişine götürür.
 
 NOTLAR
 - Varsayılan restorasyon motoru Music DSP. Klasik FFmpeg ve Aalto,

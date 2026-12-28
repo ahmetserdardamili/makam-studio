@@ -15,7 +15,7 @@ const REST={rumble:0,hum:false,declip:false,protect:true};
 let tracks=[],selected=null,page="kayitlar",method=METHODS[0],custom={...METHODS[0].o,...REST,engine:"classic"},busy=false,current="a";
 const time=s=>{s=Math.max(0,Math.floor(s||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
 const dB=v=>(Math.abs(v)<.05?0:v).toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1})+" dB";
-const say=t=>{$("durum").textContent=t;};
+const say=t=>{$("durum").textContent=t;document.body.classList.toggle("bosta",t==="Hazır"||t==="Analiz hazır");};
 const byId=id=>tracks.find(t=>t.id===id);
 
 // ---------- Ses işleyicisi ----------
@@ -87,10 +87,10 @@ $("cal").onclick=()=>transport("toggle");$("dur").onclick=()=>transport("stop");
 $("tekrar").onclick=()=>{player.loop=!player.loop;$("tekrar").setAttribute("aria-pressed",player.loop);if(onNota())transport("repeat",player.loop?1:0);};
 $("hiz").onchange=()=>{for(const e of player.els)e.playbackRate=+$("hiz").value;if(onNota())transport("speed",+$("hiz").value);};
 $("ses").oninput=()=>{player.el.volume=player.volume();if(onNota())transport("volume",$("ses").value/100);};
-let awake=false,dragging=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
+let awake=false,dragging=false,metro=false;$("konum").oninput=()=>{dragging=true;};$("konum").onchange=()=>{dragging=false;const d=onNota()?web.duration:player.el.duration||0;transport("seek",$("konum").value/1000*d);};
 function tick(){const n=onNota(),t=n?web.time:player.el.currentTime||0,d=n?web.duration:player.blob?player.el.duration||0:0,play=n?web.playing:!player.el.paused&&!!player.blob;
  $("sure").textContent=time(t)+" / "+time(d);if(!dragging)$("konum").value=d?t/d*1000:0;
- $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();const on=play||busy||!!downloading;if(APP&&awake!==on)APP.mesgul(awake=on);return play;}
+ $("cal").querySelector("use").setAttribute("href",play?"#i-pause":"#i-play");$("cal").setAttribute("aria-label",play?"Duraklat":"Oynat");drawWaves();const on=play||busy||metro||!!downloading;if(APP&&awake!==on)APP.mesgul(awake=on);return play;}
 (function loop(){if(!player.el.paused||web.playing)tick();requestAnimationFrame(loop);})();
 
 // ---------- Dalga formları ----------
@@ -175,10 +175,10 @@ async function saveApp(name,mime,blob){const step=3<<19,check=r=>{if(!r.startsWi
  return check(APP.bitir()).slice(3);}
 
 // ---------- Perde ve nota ----------
-function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=7";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
+function openNota(force){const f=$("notaCerceve");if(!f.src){f.src="nota.html?v=8";return;}if(!web.ready||!selected)return;if(!force&&(web.id===selected.id||web.wanted===selected.id))return;
  web.wanted=selected.id;web.id=null;web.playing=false;web.time=web.duration=0;say("Perde ve nota analizi yapılıyor…");tick();f.contentWindow.studioOpen(urlOf(selected.blob),selected.name,selected.id);}
 $("yenile").onclick=()=>openNota(true);
-addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
+addEventListener("message",async e=>{const f=$("notaCerceve");if(e.origin===location.origin&&e.source===$("metroCerceve").contentWindow){metro=e.data==="metronom|1";tick();return;}if(e.origin!==location.origin||e.source!==f.contentWindow||typeof e.data!=="string")return;const [k,...a]=e.data.split("|");
  if(k==="ready"){web.ready=true;refresh();if(onNota())openNota();if(page==="canli")f.contentWindow.studioLive(true);}
  else if(k==="pick")$("ac").onclick();
  else if(k==="loaded"&&a[0]===web.wanted){web.id=a[0];web.wanted=null;web.duration=Math.min(600,byId(a[0])?.seconds||0);const w=f.contentWindow;w.studioTransport("volume",$("ses").value/100);w.studioTransport("speed",+$("hiz").value);w.studioTransport("repeat",player.loop?1:0);say(byId(a[0])?.seconds>600?"Analiz hazır. İlk 10 dakika incelendi.":"Analiz hazır");tick();}
@@ -246,14 +246,18 @@ async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlant
 
 // ---------- Sayfalar ----------
 // Canlı dinleme, nota sayfasının ayrı bir görünümüdür; iki sekme aynı çerçeveyi kullanır.
+const metroStop=()=>$("metroCerceve").contentWindow?.metroDurdur?.();
 function go(p){const live=p==="canli",f=$("notaCerceve");if(onNota()&&p!=="nota"&&web.ready){f.contentWindow.studioPause();web.playing=false;}if(p==="nota"||live)player.el.pause();
- if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=7";
+ if(web.ready&&(live||page==="canli"))f.contentWindow.studioLive(live);else if(live&&!f.src)f.src="nota.html?v=8";
+ if(p==="metronom"){player.el.pause();const m=$("metroCerceve");if(!m.src)m.src="metronom.html?v=8";}else metroStop();
  page=p;document.body.dataset.page=p;$("canliBaslik").hidden=!live;$("notaBaslik").hidden=live;for(const s of all("main>section"))s.hidden=s.id!=="p-"+(live?"nota":p);document.querySelector("main").scrollTop=0;
  if(p==="indir")listFiles();if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
 for(const b of all("[data-go]"))b.onclick=()=>go(b.dataset.go);
 let shown="";
 function refresh(){
  for(const b of all("nav [data-go]"))b.toggleAttribute("aria-current",b.dataset.go===page);
+ // Dar ekranda bu üç sayfa Kayıtlar'ın altındadır.
+ document.querySelector("nav [data-go=kayitlar]").classList.toggle("ust",["indir","temizle","nota"].includes(page));document.body.classList.toggle("kayitsiz",!selected);
  $("sayi").textContent=tracks.length?tracks.length+" kayıt":"Henüz kayıt yok";
  for(const id of ["liste","listeMobil"])$(id).replaceChildren(...tracks.map(t=>{const li=document.createElement("li"),b=document.createElement("button");b.innerHTML='<svg><use href="#i-music"/></svg><b></b><span></span>';b.querySelector("svg").setAttribute("class",t.kind==="Orijinal"?"blue":t.kind==="Transpoze"?"amber":"acc");b.children[1].textContent=t.name;b.children[2].textContent=(t.unsaved?"Saklanamadı · ":"")+(t.method||t.kind)+" · "+time(t.seconds);b.title=t.name;if(t===selected)b.setAttribute("aria-current","true");b.disabled=busy;b.onclick=()=>{select(t);if(page==="indir")go("kayitlar");};li.append(b);return li;}));
  const a=base(selected),b=result(selected);$("bos").hidden=!!selected;$("kDolu").hidden=!selected;
@@ -269,14 +273,14 @@ function refresh(){
 // ---------- Kısayollar ve sürükle bırak ----------
 $("yardim").onclick=$("yardim2").onclick=()=>$("dYardim").showModal();for(const b of all("[data-close]"))b.onclick=()=>b.closest("dialog").close();
 addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;if(e.ctrlKey&&e.key.toLowerCase()==="o"){e.preventDefault();$("ac").onclick();return;}if(!APP&&e.ctrlKey&&e.key.toLowerCase()==="l"){e.preventDefault();go("indir");$("url").focus();return;}
- if(e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key===" "){if(e.target.tagName==="BUTTON")return;e.preventDefault();transport("toggle");}else if(e.key==="ArrowLeft")transport("back");else if(e.key==="ArrowRight")transport("forward");});
+ if(e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key===" "){if(e.target.tagName==="BUTTON")return;e.preventDefault();if(page==="metronom")$("metroCerceve").contentWindow.metroDegistir?.();else transport("toggle");}else if(page==="metronom")return;else if(e.key==="ArrowLeft")transport("back");else if(e.key==="ArrowRight")transport("forward");});
 addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dragging");}});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dragging");});
 addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dragging");if(!busy)openFiles(e.dataTransfer.files);});
 addEventListener("beforeunload",e=>{if(busy)e.preventDefault();});
 if(APP){document.body.classList.add("app");
  // Android çağırır: uygulama arka plana geçince sesi durdurur, geri tuşunda önce açık pencereyi kapatır.
- window.appDuraklat=()=>{player.el.pause();trialAudio.pause();if(web.ready)$("notaCerceve").contentWindow.studioPause();};
+ window.appDuraklat=()=>{metroStop();player.el.pause();trialAudio.pause();if(web.ready)$("notaCerceve").contentWindow.studioPause();};
  window.appGeri=()=>{const d=document.querySelector("dialog[open]");if(d){d.close();return true;}if(page!=="kayitlar"){go("kayitlar");return true;}return false;};
  $("klasor").textContent=FOLDER;$("bicim").replaceChildren(...[["ozgun","Özgün ses (en hızlı)"],["mp3","MP3"],["flac","FLAC"],["video","Video (düşük çözünürlük)"]].map(([v,n])=>new Option(n,v)));
  $("bos").querySelector("b").textContent="Kayıt seç";$("yardimBaslik").textContent="Makam Studio "+APP.surum();}

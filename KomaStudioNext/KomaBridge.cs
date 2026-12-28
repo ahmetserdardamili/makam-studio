@@ -21,7 +21,7 @@ namespace SesStudio {
   }
   readonly Panel komaPage=new Panel();
   readonly Label komaTitle=Heading("Perde ve nota",18);
-  readonly Button tabK=new StudioButton(),tabC=new StudioButton(),analyzeBtn=new StudioButton(),restoreAsset=new StudioButton(),exportAsset=new StudioButton(),openAsset=new StudioButton();
+  readonly Button tabK=new StudioButton(),tabC=new StudioButton(),tabM=new StudioButton(),analyzeBtn=new StudioButton(),restoreAsset=new StudioButton(),exportAsset=new StudioButton(),openAsset=new StudioButton();
   readonly ComboBox sessionChoice=new StudioCombo(),afterDownload=new StudioCombo();
   readonly Label komaState=new Label(),webPlaceholder=new Label();
   readonly Panel webHost=new Panel();
@@ -60,6 +60,7 @@ namespace SesStudio {
    analyzeBtn.Enabled=enabled&&webReady&&ChosenTrack!=null;restoreAsset.Enabled=enabled&&ChosenTrack!=null;exportAsset.Enabled=enabled&&ChosenTrack!=null;
    afterDownload.Enabled=enabled;cancel.Enabled=busy||analysisLoading;
    if(activePage==4&&(webReady||webStarting))komaState.Text=webReady?"Çaldığın ya da söylediğin perde büyük harflerle görünür.":"Canlı dinleme hazırlanıyor…";
+   if(activePage==5)komaState.Text=webReady||!webStarting?"":"Metronom hazırlanıyor…";
    if(!analysisLoading&&!busy&&activePage==3){
     if(!webReady)komaState.Text=webStarting?"Perde çalışma alanı hazırlanıyor…":komaState.Text;
     else if(ChosenTrack==null)komaState.Text="Oturumdan bir kayıt seç.";
@@ -90,7 +91,7 @@ namespace SesStudio {
   }
   async Task KomaPick(){await OpenLocalFiles();}
   async Task OpenKoma(bool autoAnalyze){EnsureStudioContext();
-   if(busy||analysisLoading)return;bool fromNative=activePage==0||activePage==2||activePage==4;
+   if(busy||analysisLoading)return;bool fromNative=activePage==0||activePage==2||activePage>=4;
    if(fromNative){var asset=NativeAsset();if(asset!=null)SelectSession(asset);else if(currentBase!=null)SelectSession(currentBase);CapturePosition();pendingSeek=cursor;pendingPlay=playing;}
    else {pendingSeek=0;pendingPlay=false;}
    Pause();ViewPage(3);
@@ -106,13 +107,19 @@ namespace SesStudio {
    if(busy||analysisLoading)return;Pause();ViewPage(4);
    if(web==null||(!webReady&&!webStarting)){autoAnalyzeOnReady=false;await InitializeKoma();}
   }
+  async Task OpenMetronome(){EnsureStudioContext();
+   if(busy||analysisLoading)return;Pause();ViewPage(5);
+   if(web==null||(!webReady&&!webStarting)){autoAnalyzeOnReady=false;await InitializeKoma();}
+  }
+  async void SetMetronome(bool on){if(webReady&&web!=null&&!closed)try{await web.CoreWebView2.ExecuteScriptAsync("window.studioMetro("+(on?"true":"false")+");");}catch{}}
+  async void ToggleMetronome(){if(webReady&&web!=null&&!closed)try{await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('studioMetro').contentWindow.metroDegistir();");}catch{}}
   async void SetLive(bool on){if(webReady&&web!=null&&!closed)try{await web.CoreWebView2.ExecuteScriptAsync("window.studioLive("+(on?"true":"false")+");");}catch{}}
   async Task InitializeKoma(){EnsureStudioContext();
    if(webStarting||closed)return;webStarting=true;webReady=false;RefreshKoma();
    try{
     string package=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"KomaStudioNext"),html=Path.Combine(package,"koma","desktop.html");
     if(!File.Exists(html))throw new IOException("KomaStudio/koma/desktop.html bulunamadı.");
-    File.Copy(html,Path.Combine(scratch,"index.html"),true);
+    File.Copy(html,Path.Combine(scratch,"index.html"),true);string metro=Path.Combine(package,"koma","metronom.html");if(File.Exists(metro))File.Copy(metro,Path.Combine(scratch,"metronom.html"),true);
     if(web!=null){web.Dispose();web=null;}
     web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=Bg};webHost.Controls.Add(web);web.BringToFront();
     var options=new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required");var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(package,"WebViewProfile"),options);
@@ -136,7 +143,7 @@ namespace SesStudio {
    try{BeginInvoke(new Action(async ()=>await HandleStudioMessage(msg)));}catch{}
   }
   async Task HandleStudioMessage(string msg){EnsureStudioContext();try{
-    if(msg=="ready"){webReady=true;webStarting=false;if(reloadForAnalysis){reloadForAnalysis=false;analysisLoading=false;currentAnalysis=null;}web.BringToFront();RefreshKoma();if(activePage==4)SetLive(true);if(autoAnalyzeOnReady&&activePage==3){autoAnalyzeOnReady=false;await AnalyzeSelected();}return;}
+    if(msg=="ready"){webReady=true;webStarting=false;if(reloadForAnalysis){reloadForAnalysis=false;analysisLoading=false;currentAnalysis=null;}web.BringToFront();RefreshKoma();if(activePage==4)SetLive(true);if(activePage==5)SetMetronome(true);if(autoAnalyzeOnReady&&activePage==3){autoAnalyzeOnReady=false;await AnalyzeSelected();}return;}
     if(msg=="pick"){if(komaPage.Visible)await KomaPick();return;}if(msg.StartsWith("player|")){HandlePlayerMessage(msg);return;}
     if(msg.StartsWith("loaded|")){string id=msg.Substring(7);if(id!=requestedId)return;currentAnalysis=sessionTracks.FirstOrDefault(t=>t.Id==id);analysisLoading=false;requestedId=null;webTime=0;webDuration=currentAnalysis==null?0:Math.Min(600,currentAnalysis.Seconds);webPlaying=webMono=false;progress.Style=ProgressBarStyle.Blocks;progress.Value=0;info.Text="Perde ve nota analizi hazır.";RefreshKoma();if(currentAnalysis!=null){await web.CoreWebView2.ExecuteScriptAsync("window.studioTransport(\"volume\","+ (volume.Value/100.0).ToString(CultureInfo.InvariantCulture)+");window.studioTransport(\"speed\","+SelectedSpeed().ToString(CultureInfo.InvariantCulture)+");window.studioTransport(\"repeat\","+(repeat?"1":"0")+");window.studioTransport(\"seek\","+pendingSeek.ToString(CultureInfo.InvariantCulture)+");"+(pendingPlay?"window.studioTransport(\"play\",0);":""));}pendingSeek=0;pendingPlay=false;return;}
     if(msg.StartsWith("error|")){analysisLoading=false;requestedId=null;progress.Style=ProgressBarStyle.Blocks;progress.Value=0;currentAnalysis=null;pendingSeek=0;pendingPlay=false;webPlaying=webMono=false;RefreshKoma();komaState.Text=info.Text=msg.Substring(6);return;}

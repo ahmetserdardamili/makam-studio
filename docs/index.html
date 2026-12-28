@@ -7,10 +7,10 @@
 <meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
 <title>Makam Studio Web</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="studio.css?v=7">
-<script defer src="studio.js?v=7"></script>
+<link rel="stylesheet" href="studio.css?v=8">
+<script defer src="studio.js?v=8"></script>
 </head>
-<body data-page="kayitlar">
+<body data-page="kayitlar" class="bosta kayitsiz">
 <svg hidden xmlns="http://www.w3.org/2000/svg">
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M14 5l5 15"/></symbol>
@@ -29,6 +29,8 @@
 <symbol id="i-forward" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M13 5l7 7-7 7"/></symbol>
 <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V6h15m-3-3 3 3-3 3M20 13v5H5m3-3-3 3 3 3"/></symbol>
 <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-metro" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zM7 15h10M12 15l6-9"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></symbol>
 <symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
 </svg>
@@ -38,10 +40,11 @@
  <button id="ac" class="btn"><svg><use href="#i-plus"/></svg>Dosya aç</button>
  <nav aria-label="Bölümler">
   <button data-go="kayitlar"><svg><use href="#i-library"/></svg><span>Kayıtlar</span></button>
-  <button data-go="indir"><svg><use href="#i-download"/></svg><span>İndir</span></button>
-  <button data-go="temizle"><svg><use href="#i-wave"/></svg><span>Temizle</span></button>
-  <button data-go="nota"><svg><use href="#i-music"/></svg><span>Perde ve nota</span></button>
+  <button class="wideOnly" data-go="indir"><svg><use href="#i-download"/></svg><span>İndir</span></button>
+  <button class="wideOnly" data-go="temizle"><svg><use href="#i-wave"/></svg><span>Temizle</span></button>
+  <button class="wideOnly" data-go="nota"><svg><use href="#i-music"/></svg><span>Perde ve nota</span></button>
   <button data-go="canli"><svg><use href="#i-mic"/></svg><span>Canlı dinle</span></button>
+  <button data-go="metronom"><svg><use href="#i-metro"/></svg><span>Metronom</span></button>
  </nav>
  <p class="count" id="sayi"></p>
  <ul class="tracks" id="liste"></ul>
@@ -51,7 +54,8 @@
 
 <main>
  <section id="p-kayitlar">
-  <header><h1 id="kBaslik">Kayıtlar</h1><button class="btn quiet onlyMobile" id="yardim2" aria-label="Hakkında"><svg><use href="#i-info"/></svg></button><button class="btn onlyMobile" id="ac2"><svg><use href="#i-plus"/></svg>Dosya aç</button></header>
+  <header><h1 id="kBaslik">Kayıtlar</h1><button class="btn quiet onlyMobile" id="yardim2" aria-label="Hakkında"><svg><use href="#i-info"/></svg></button></header>
+  <div class="ekle onlyMobile"><button class="btn" id="ac2"><svg><use href="#i-plus"/></svg>Dosya aç</button><button class="btn" data-go="indir"><svg><use href="#i-download"/></svg>Bağlantıdan indir</button></div>
   <p class="sub noApp" id="apk" hidden>Android uygulaması da var: <a href="https://github.com/ahmetserdardamili/makam-studio/raw/refs/heads/main/MakamStudio.apk">MakamStudio.apk</a></p><p class="sub" id="kMeta">Kayıtların cihazından çıkmaz.</p>
   <button id="bos" class="card drop"><svg><use href="#i-folder"/></svg><b>Dosyayı buraya bırak ya da tıkla</b><span>Ses ya da video</span></button>
   <div id="kDolu" hidden>
@@ -63,7 +67,7 @@
 
  <section id="p-indir" hidden>
   <div class="narrow">
-   <header><h1>Bağlantıdan indir</h1></header>
+   <header><button class="btn quiet geriBtn onlyMobile" data-go="kayitlar" aria-label="Kayıtlara dön"><svg><use href="#i-left"/></svg></button><h1>Bağlantıdan indir</h1></header>
    <div class="card form noApp" id="baglan">
     <b>Önce indiriciyi aç</b>
     <p class="sub">Tarayıcı, bağlantılardan tek başına indiremez. Windows bilgisayarında küçük bir program çalışmalı. Telefon ve tablette kullanılamaz.</p>
@@ -82,7 +86,7 @@
  </section>
 
  <section id="p-temizle" hidden>
-  <header><h1 id="tBaslik">Temizle</h1><button class="btn quiet" id="ayrinti"><svg><use href="#i-chart"/></svg>Tayf ve ölçüm</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
+  <header><button class="btn quiet geriBtn onlyMobile" data-go="kayitlar" aria-label="Kayıtlara dön"><svg><use href="#i-left"/></svg></button><h1 id="tBaslik">Temizle</h1><button class="btn quiet" id="ayrinti"><svg><use href="#i-chart"/></svg>Tayf ve ölçüm</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
   <div class="clean">
    <div class="waves">
     <div class="card wave" data-src="a"><p><b class="blue" data-source>Orijinal</b><span id="aBilgi"></span></p><canvas></canvas></div>
@@ -116,8 +120,13 @@
 
  <section id="p-nota" hidden>
   <header id="canliBaslik" hidden><h1>Canlı dinle</h1></header>
-  <header id="notaBaslik"><h1>Perde ve nota</h1><button class="btn quiet" id="yenile">Yeniden analiz et</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
+  <header id="notaBaslik"><button class="btn quiet geriBtn onlyMobile" data-go="kayitlar" aria-label="Kayıtlara dön"><svg><use href="#i-left"/></svg></button><h1>Perde ve nota</h1><button class="btn quiet" id="yenile">Yeniden analiz et</button><button class="btn" data-export><svg><use href="#i-export"/></svg>Dışa aktar</button></header>
   <iframe id="notaCerceve" title="Perde ve nota" allow="microphone; autoplay"></iframe>
+ </section>
+
+ <section id="p-metronom" hidden>
+  <header><h1>Metronom</h1></header>
+  <iframe id="metroCerceve" title="Metronom" allow="autoplay"></iframe>
  </section>
 </main>
 

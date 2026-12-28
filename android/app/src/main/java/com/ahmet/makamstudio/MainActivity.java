@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -18,6 +19,7 @@ import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
+import android.webkit.MimeTypeMap;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -250,12 +252,25 @@ public class MainActivity extends Activity {
         private Uri target;
         private OutputStream out;
 
+        /** Aynı ad varsa numarayı uzantıdan önce koyar; Android bazı türlerde uzantının sonuna ekliyor. */
+        private String freeName(String name) {
+            int dot = name.lastIndexOf('.');
+            String stem = dot > 0 ? name.substring(0, dot) : name, extension = dot > 0 ? name.substring(dot) : "";
+            for (int i = 1; i < 1000; i++) {
+                try (Cursor c = getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[]{MediaStore.Downloads._ID}, IN_FOLDER + " AND " + MediaStore.Downloads.DISPLAY_NAME + "=?", new String[]{folder[0], name}, null)) { if (c == null || c.getCount() == 0) return name; }
+                name = stem + " (" + i + ")" + extension;
+            }
+            return name;
+        }
+
         @JavascriptInterface public synchronized String ac(String name, String mime) {
             iptal();
             try {
                 ContentValues v = new ContentValues();
-                v.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_"));
-                v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                name = freeName(name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_"));
+                String known = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT));
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(MediaStore.Downloads.MIME_TYPE, known != null ? known : mime);
                 v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER);
                 v.put(MediaStore.Downloads.IS_PENDING, 1);
                 target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
@@ -330,6 +345,24 @@ public class MainActivity extends Activity {
                 for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
             } catch (IOException e) { iptal(); return "Dosya yazılamadı. Telefonda yer kalmamış olabilir."; }
             return bitir();
+        }
+
+        private static final String IN_FOLDER = MediaStore.Downloads.RELATIVE_PATH + "=?";
+        private final String[] folder = {Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + "/"};
+
+        /** Uygulamanın İndirilenler/Makam Studio klasörüne kaydettiği dosyalar, yeniden eskiye. */
+        @JavascriptInterface public String dosyalar() {
+            org.json.JSONArray list = new org.json.JSONArray();
+            String[] columns = {MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.SIZE, MediaStore.Downloads.DATE_ADDED};
+            try (Cursor c = getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, columns, IN_FOLDER, folder, MediaStore.Downloads._ID + " DESC")) {
+                while (c != null && c.moveToNext()) list.put(new org.json.JSONObject().put("id", c.getLong(0)).put("ad", c.getString(1)).put("boyut", c.getLong(2)).put("tarih", c.getLong(3)));
+            } catch (Exception ignored) { }
+            return list.toString();
+        }
+
+        /** Yalnızca o klasördeki dosyayı siler. */
+        @JavascriptInterface public boolean dosyaSil(String id) {
+            try { return getContentResolver().delete(ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Long.parseLong(id)), IN_FOLDER, folder) > 0; } catch (RuntimeException e) { return false; }
         }
 
         @JavascriptInterface public String pano() {

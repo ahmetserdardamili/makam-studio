@@ -7,8 +7,8 @@
 <meta name="description" content="Türk müziği kayıtlarını tarayıcıda temizle, perde ve notasını çıkar, transpoze et. Kayıtların cihazından çıkmaz.">
 <title>Makam Studio Web</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="studio.css?v=5">
-<script defer src="studio.js?v=5"></script>
+<link rel="stylesheet" href="studio.css?v=6">
+<script defer src="studio.js?v=6"></script>
 </head>
 <body data-page="kayitlar">
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -75,6 +75,7 @@
     <button class="btn main wide" id="indirBtn"><svg><use href="#i-download"/></svg>İndir</button>
    </form>
    <div class="card form" id="indirDurum" hidden><b id="iDurum" role="status"></b><progress id="iYuzde" max="100" value="0"></progress><p id="iDosya" class="path"></p><p class="sub" id="iAyrinti"></p><div class="actions"><button class="btn noApp" id="klasorAc"><svg><use href="#i-folder"/></svg>Klasörü aç</button><button class="btn" id="indirIptal">İptal</button><button class="btn" id="motor" hidden>İndirme motorunu güncelle</button></div></div>
+   <div class="onlyApp" id="dosyalar" hidden><div class="card form"><b>Klasördeki dosyalar</b><p class="sub">Dosyayı silmek, Kayıtlar'daki kopyasını silmez.</p><ul class="files" id="dosyaListe"></ul></div></div>
   </div>
  </section>
 

@@ -37,7 +37,7 @@ Bu depo daha önce **Ses Studio 7** adıyla yayımlanıyordu. Eski sürüm [geç
 - Dışa aktarılan dosyalar **İndirilenler › Makam Studio** klasörüne kaydedilir.
 - Ses motoru ilk kullanımda iner (yaklaşık 10 MB). Sonra internet gerekmez.
 - Belleği 4 GB ve altındaki telefonlarda en fazla 15, diğerlerinde 30 dakikalık kayıt açılır.
-- **İndir:** İzinli bağlantılardan ses indirir ve aynı klasöre kaydeder. Video, sitenin tek dosya olarak verdiği düşük çözünürlükte iner. İndirme bozulursa **İndirme motorunu güncelle** düğmesi yt-dlp'yi yeniler.
+- **İndir:** İzinli bağlantılardan ses indirir ve aynı klasöre kaydeder. Video, sitenin tek dosya olarak verdiği düşük çözünürlükte iner. İndirme bozulursa **İndirme motorunu güncelle** düğmesi yt-dlp'yi yeniler. Klasördeki dosyalar aynı sayfada listelenir ve silinebilir.
 - Yapay zekâ modelleri yoktur.
 - Uygulamayı kaldırırsan içindeki kayıtlar da silinir; saklamak istediklerini dışa aktar.
 

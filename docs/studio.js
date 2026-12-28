@@ -225,7 +225,15 @@ async function appDownload(link,after){const kind=$("bicim").value,convert=kind=
   if(convert&&t)place=await work("Dönüştürülüyor…",async()=>{const type=kind==="mp3"?"audio/mpeg":"audio/flac",d=(await call("encode",{pcm:await pcmOf(t.blob),format:kind})).data;return FOLDER+" › "+await saveApp(fileName(t)+"."+kind,type,new Blob([d],{type}));})||"";
   if(convert&&!place){place=original();note=(note||$("durum").textContent)+" Dosya dönüştürülmeden kaydedildi.";}
   showDownload("İndirildi",note,place);say(note||"Kaydedildi: "+place);if(t&&after!=="indir")go(after);
- }catch(x){showDownload("İndirilemedi",x.message);}finally{downloading=null;refresh();}}
+ }catch(x){showDownload("İndirilemedi",x.message);}finally{downloading=null;refresh();listFiles();}}
+// İndirilenler › Makam Studio klasöründe bu uygulamanın kaydettiği dosyalar
+function listFiles(){if(!APP?.dosyalar)return;const files=JSON.parse(APP.dosyalar());$("dosyalar").hidden=!files.length;
+ $("dosyaListe").replaceChildren(...files.map(f=>{const li=document.createElement("li"),d=document.createElement("div"),s=document.createElement("p"),b=document.createElement("button");
+  d.textContent=f.ad;s.className="sub";s.textContent=(f.boyut/1048576).toLocaleString("tr-TR",{maximumFractionDigits:1,minimumFractionDigits:1})+" MB · "+new Date(f.tarih*1000).toLocaleDateString("tr-TR");d.append(s);
+  b.className="btn";b.innerHTML='<svg><use href="#i-trash"/></svg>';b.setAttribute("aria-label",f.ad+" dosyasını sil");
+  b.onclick=()=>{if(!confirm("“"+f.ad+"” telefondan kalıcı olarak silinsin mi?"))return;say(APP.dosyaSil(String(f.id))?"Silindi: "+f.ad:"Dosya silinemedi.");if($("iDosya").textContent.endsWith("› "+f.ad)&&!downloading)$("indirDurum").hidden=true;listFiles();};
+  li.append(d,b);return li;}));}
+if(APP)document.addEventListener("visibilitychange",()=>{if(!document.hidden&&page==="indir")listFiles();});
 $("motor").onclick=()=>{$("motor").disabled=true;$("iAyrinti").textContent="Güncelleniyor…";APP.indirGuncelle();};
 window.appGuncellendi=text=>{$("motor").disabled=false;$("iAyrinti").textContent=text;};
 // İndirmeyi izler; sayfa yenilenirse kaldığı yerden sürdürür.
@@ -238,7 +246,7 @@ async function follow(j,after){downloading=j.id;refresh();showDownload("Bağlant
 
 // ---------- Sayfalar ----------
 function go(p){if(onNota()&&p!=="nota"&&web.ready){$("notaCerceve").contentWindow.studioPause();web.playing=false;}if(p==="nota")player.el.pause();page=p;document.body.dataset.page=p;for(const s of all("main>section"))s.hidden=s.id!=="p-"+p;document.querySelector("main").scrollTop=0;
- if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
+ if(p==="indir")listFiles();if(p==="indir"&&!helper&&localStorage.getItem("makam.indirici"))connect(true);refresh();}
 for(const b of all("[data-go]"))b.onclick=()=>go(b.dataset.go);
 let shown="";
 function refresh(){

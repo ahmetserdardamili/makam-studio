@@ -12,13 +12,18 @@ const LIBS={
 let job=0;
 const report=(value,text)=>postMessage({id:job,type:"progress",value,text});
 
+// Bağlantı yarıda kopabilir; yeniden denenir, ikinci denemede yedek adres kullanılır.
 async function library(key){
- const [url,hash]=LIBS[key];let r;
- try{r=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"});}catch{throw Error("Ses motoru indirilemedi. İnternet bağlantını kontrol et.");}
- if(!r.ok)throw Error("Ses motoru indirilemedi ("+r.status+").");
- const data=await r.arrayBuffer(),got=[...new Uint8Array(await crypto.subtle.digest("SHA-256",data))].map(x=>x.toString(16).padStart(2,"0")).join("");
- if(got!==hash)throw Error("Ses motoru doğrulanamadı.");
- return data;
+ const [url,hash]=LIBS[key];let why="";
+ for(const [i,from] of [url,url.replace("cdn.jsdelivr.net/npm","unpkg.com"),url,url].entries()){
+  if(i>1)await new Promise(r=>setTimeout(r,1500*(i-1)));
+  try{
+   const r=await fetch(from,{credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok){why=" ("+r.status+")";continue;}
+   const data=await r.arrayBuffer(),got=[...new Uint8Array(await crypto.subtle.digest("SHA-256",data))].map(x=>x.toString(16).padStart(2,"0")).join("");
+   if(got===hash)return data;why=" (dosya doğrulanamadı)";
+  }catch{why="";}
+ }
+ throw Error("Ses motoru indirilemedi"+why+". İnternet bağlantını kontrol edip yeniden dene.");
 }
 async function loadScript(key){const u=URL.createObjectURL(new Blob([await library(key)],{type:"text/javascript"}));try{importScripts(u);}finally{URL.revokeObjectURL(u);}}
 
